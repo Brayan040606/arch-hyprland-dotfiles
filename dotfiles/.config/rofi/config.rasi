@@ -1,0 +1,104 @@
+/* -----------------------------------------------------------------------------
+ * dotfiles/.config/rofi/config.rasi
+ * Lanzador minimalista oscuro compatible con Rofi 2.x (Wayland nativo).
+ * -------------------------------------------------------------------------- */
+
+configuration {
+    modi:                "drun,run,window";
+    show-icons:          true;
+    display-drun:        "Apps";
+    display-run:         "Run";
+    display-window:      "Ventanas";
+    drun-display-format: "{name}";
+    font:                "JetBrainsMono Nerd Font 12";
+}
+
+@theme "/dev/null"
+
+* {
+    bg:        #1e1e2eee;
+    bg-alt:    #313244ff;
+    fg:        #cdd6f4ff;
+    fg-muted:  #a6adc8ff;
+    accent:    #89b4faff;
+    urgent:    #f38ba8ff;
+
+    background-color: transparent;
+    text-color:       @fg;
+    margin:           0;
+    padding:          0;
+    spacing:          0;
+}
+
+window {
+    width:            560px;
+    background-color: @bg;
+    border:           2px solid;
+    border-color:     @accent;
+    border-radius:    12px;
+    padding:          14px;
+}
+
+mainbox {
+    spacing:          12px;
+    children:         [ inputbar, listview ];
+}
+
+inputbar {
+    background-color: @bg-alt;
+    border-radius:    8px;
+    padding:          10px 12px;
+    spacing:          10px;
+    children:         [ prompt, entry ];
+}
+
+prompt {
+    text-color:       @accent;
+    font:             "JetBrainsMono Nerd Font Bold 12";
+}
+
+entry {
+    placeholder:       "Buscar...";
+    placeholder-color: @fg-muted;
+    cursor:            text;
+}
+
+listview {
+    lines:            8;
+    columns:          1;
+    fixed-height:     false;
+    scrollbar:        false;
+    spacing:          4px;
+}
+
+element {
+    padding:          8px 10px;
+    border-radius:    8px;
+    spacing:          10px;
+}
+
+element normal.normal,
+element alternate.normal {
+    background-color: transparent;
+    text-color:       @fg;
+}
+
+element selected.normal {
+    background-color: @accent;
+    text-color:       #11111bff;
+}
+
+element normal.urgent,
+element selected.urgent {
+    text-color:       @urgent;
+}
+
+element-icon {
+    size:             22px;
+    vertical-align:   0.5;
+}
+
+element-text {
+    vertical-align:   0.5;
+    text-color:       inherit;
+}

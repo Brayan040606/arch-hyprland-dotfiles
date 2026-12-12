@@ -1,0 +1,19 @@
+# Archivos locales dependientes del equipo (generados por scripts en destino)
+dotfiles/.config/hypr/nvidia.lua
+dotfiles/.config/hypr/nvidia.conf
+dotfiles/.config/hypr/monitors.local.lua
+
+# Temporales de compilación y respaldos
+yay-build.*
+*.bak
+*.bak-*
+*.orig
+*.swp
+*.swo
+*~
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
