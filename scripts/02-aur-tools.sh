@@ -56,7 +56,7 @@ fi
 
 DESKTOP_PKGS=(
     ttf-jetbrains-mono-nerd noto-fonts-emoji
-    waybar hyprpaper hyprlock hypridle swaync
+    waybar hyprpaper mpvpaper hyprlock hypridle swaync
     grim slurp wl-clipboard
     # Extras usados por hyprland.lua: agente polkit y teclas multimedia.
     hyprpolkitagent playerctl

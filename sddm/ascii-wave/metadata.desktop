@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=ascii-wave
+Description=Tema minimalista oscuro para SDDM (Qt6) con fondo animado en arte ASCII de ola oceánica rompiendo sobre negro puro (#000000).
+Author=brayann
+License=MIT
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=ascii-wave
+Theme-API=2.0
+QtVersion=6

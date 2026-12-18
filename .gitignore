@@ -4,6 +4,8 @@ dotfiles/.config/hypr/nvidia.conf
 dotfiles/.config/hypr/monitors.local.lua
 
 # Temporales de compilación y respaldos
+__pycache__/
+*.py[cod]
 yay-build.*
 *.bak
 *.bak-*

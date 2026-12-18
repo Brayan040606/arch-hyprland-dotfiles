@@ -52,7 +52,12 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("swaync")
     hl.exec_cmd("nm-applet --indicator")
     hl.exec_cmd("/usr/lib/hyprpolkitagent")
-    hl.exec_cmd('[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprpaper.conf" ] && hyprpaper')
+    hl.exec_cmd(
+        'if command -v mpvpaper >/dev/null 2>&1 && [ -x "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/wallpaper-start.sh" ]; then '
+            .. '"${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/wallpaper-start.sh"; '
+            .. 'elif [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprpaper.conf" ]; then '
+            .. "hyprpaper; fi"
+    )
     hl.exec_cmd('[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hypridle.conf" ] && hypridle')
 end)
 
@@ -121,7 +126,7 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 2.5, bezier = "almos
 -- ============================ ENTRADA Y TOUCHPAD =============================
 hl.config({
     input = {
-        kb_layout = "us", -- Ajusta a "latam" o "es" si usas teclado en español
+        kb_layout = "latam", -- Ajusta a "latam" o "es" si usas teclado en español
         follow_mouse = 1,
         sensitivity = 0,
         touchpad = {
@@ -153,8 +158,11 @@ hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), { descrip
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }), { description = "Pantalla completa" })
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Alternar orientación dwindle" })
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(lockscreen), { description = "Bloquear pantalla" })
+hl.bind(mainMod .. " + W", hl.dsp.exec_cmd('${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/wallpaper-toggle.sh'), { description = "Pausar o reanudar fondo animado" })
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("swaync-client -t -sw"), { description = "Panel de notificaciones" })
-hl.bind("Print", hl.dsp.exec_cmd('grim -g "$(slurp)" - | wl-copy'), { description = "Captura de región al portapapeles" })
+local screenshot_area = 'grim -g "$(slurp)" - | wl-copy'
+hl.bind("Print", hl.dsp.exec_cmd(screenshot_area), { description = "Captura de región al portapapeles" })
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(screenshot_area), { description = "Captura de región al portapapeles" })
 
 -- Mover foco con flechas
 hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "left" }))
@@ -171,7 +179,7 @@ end
 
 -- Workspace especial (scratchpad)
 hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special("scratchpad"))
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:scratchpad" }))
+hl.bind(mainMod .. " + ALT + S", hl.dsp.window.move({ workspace = "special:scratchpad" }), { description = "Mover ventana al scratchpad" })
 
 -- Cambiar workspace con rueda del ratón y mover/redimensionar ventanas
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
