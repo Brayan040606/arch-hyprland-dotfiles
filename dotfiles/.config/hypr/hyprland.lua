@@ -88,8 +88,9 @@ hl.config({
         },
         blur = {
             enabled = true,
-            size = 4,
+            size = 5,
             passes = 2,
+            new_optimizations = true,
             vibrancy = 0.1696,
         },
     },
@@ -217,4 +218,19 @@ hl.window_rule({
         pin = false,
     },
     no_focus = true,
+})
+
+-- ============================ REGLAS DE CAPA =================================
+hl.layer_rule({
+    name = "blur-rofi",
+    match = { namespace = "rofi" },
+    blur = true,
+    ignore_alpha = 0.2,
+})
+
+hl.layer_rule({
+    name = "blur-waybar",
+    match = { namespace = "waybar" },
+    blur = true,
+    ignore_alpha = 0.2,
 })

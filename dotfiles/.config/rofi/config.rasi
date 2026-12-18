@@ -1,27 +1,32 @@
 /* -----------------------------------------------------------------------------
  * dotfiles/.config/rofi/config.rasi
- * Lanzador minimalista oscuro compatible con Rofi 2.x (Wayland nativo).
+ * Lanzador flotante minimalista negro translúcido + Catppuccin (Rofi 2.x)
+ * a juego con Waybar, hyprlock.conf y SDDM ascii-wave.
  * -------------------------------------------------------------------------- */
 
 configuration {
     modi:                "drun,run,window";
     show-icons:          true;
-    display-drun:        "Apps";
-    display-run:         "Run";
-    display-window:      "Ventanas";
+    display-drun:        "󰀻";
+    display-run:         "󰆍";
+    display-window:      "󱂬";
     drun-display-format: "{name}";
-    font:                "JetBrainsMono Nerd Font 12";
+    font:                "JetBrainsMono Nerd Font Mono 12";
 }
 
 @theme "/dev/null"
 
 * {
-    bg:        #1e1e2eee;
-    bg-alt:    #313244ff;
-    fg:        #cdd6f4ff;
-    fg-muted:  #a6adc8ff;
-    accent:    #89b4faff;
-    urgent:    #f38ba8ff;
+    bg:          rgba(0, 0, 0, 0.78);
+    bg-input:    rgba(0, 0, 0, 0.56);
+    fg:          #f7e3c3;
+    fg-muted:    rgba(166, 173, 200, 0.62);
+    accent:      #89b4fa;
+    lavender:    #b4befe;
+    active:      #94e2d5;
+    urgent:      #f38ba8;
+    border-col:  rgba(137, 180, 250, 0.30);
+    input-bdr:   rgba(180, 190, 254, 0.32);
 
     background-color: transparent;
     text-color:       @fg;
@@ -31,11 +36,11 @@ configuration {
 }
 
 window {
-    width:            560px;
+    width:            540px;
     background-color: @bg;
-    border:           2px solid;
-    border-color:     @accent;
-    border-radius:    12px;
+    border:           1px solid;
+    border-color:     @border-col;
+    border-radius:    14px;
     padding:          14px;
 }
 
@@ -45,22 +50,26 @@ mainbox {
 }
 
 inputbar {
-    background-color: @bg-alt;
-    border-radius:    8px;
-    padding:          10px 12px;
+    background-color: @bg-input;
+    border:           1px solid;
+    border-color:     @input-bdr;
+    border-radius:    10px;
+    padding:          10px 14px;
     spacing:          10px;
     children:         [ prompt, entry ];
 }
 
 prompt {
-    text-color:       @accent;
-    font:             "JetBrainsMono Nerd Font Bold 12";
+    text-color:       @lavender;
+    font:             "JetBrainsMono Nerd Font Mono Bold 13";
 }
 
 entry {
+    text-color:        @fg;
     placeholder:       "Buscar...";
     placeholder-color: @fg-muted;
     cursor:            text;
+    vertical-align:    0.5;
 }
 
 listview {
@@ -72,8 +81,8 @@ listview {
 }
 
 element {
-    padding:          8px 10px;
-    border-radius:    8px;
+    padding:          8px 12px;
+    border-radius:    10px;
     spacing:          10px;
 }
 
@@ -83,22 +92,37 @@ element alternate.normal {
     text-color:       @fg;
 }
 
-element selected.normal {
-    background-color: @accent;
-    text-color:       #11111bff;
+element normal.active,
+element alternate.active {
+    background-color: transparent;
+    text-color:       @active;
 }
 
 element normal.urgent,
-element selected.urgent {
+element alternate.urgent {
+    background-color: transparent;
     text-color:       @urgent;
+}
+
+element selected.normal,
+element selected.active {
+    background-color: @accent;
+    text-color:       #000000;
+}
+
+element selected.urgent {
+    background-color: @urgent;
+    text-color:       #000000;
 }
 
 element-icon {
     size:             22px;
     vertical-align:   0.5;
+    background-color: transparent;
 }
 
 element-text {
     vertical-align:   0.5;
     text-color:       inherit;
+    background-color: transparent;
 }

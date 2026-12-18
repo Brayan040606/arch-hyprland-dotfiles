@@ -1,86 +1,103 @@
 /* -----------------------------------------------------------------------------
  * dotfiles/.config/waybar/style.css
- * Estilo oscuro minimalista a juego con Kitty, Hyprland y Rofi.
+ * Estilo minimalista negro translúcido + Catppuccin a juego con hyprlock.conf
+ * y sddm/ascii-wave/theme.conf.
  * -------------------------------------------------------------------------- */
 
 * {
     border: none;
     border-radius: 0;
-    font-family: "JetBrainsMono Nerd Font", "Noto Color Emoji", sans-serif;
-    font-size: 13px;
+    box-shadow: none;
+    font-family: "JetBrainsMono Nerd Font Mono", "Noto Color Emoji", monospace;
+    font-size: 12px;
     min-height: 0;
 }
 
 window#waybar {
-    background: transparent;
-    color: #cdd6f4;
+    background-color: transparent;
+    color: #f7e3c3;
 }
 
+/* --- Píldoras flotantes --------------------------------------------------- */
 #workspaces,
-#window,
 #clock,
 #backlight,
-#pulseaudio,
 #network,
+#pulseaudio,
 #battery,
 #tray {
-    background-color: rgba(30, 30, 46, 0.92);
-    border: 1px solid rgba(69, 71, 90, 0.7);
-    border-radius: 10px;
-    padding: 4px 12px;
-    margin: 0 2px;
+    background-color: rgba(0, 0, 0, 0.72);
+    border: 1px solid rgba(137, 180, 250, 0.25);
+    border-radius: 999px;
+    padding: 4px 13px;
+    color: #f7e3c3;
+    transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
+#clock:hover,
+#backlight:hover,
+#network:hover,
+#pulseaudio:hover,
+#battery:hover {
+    background-color: rgba(0, 0, 0, 0.84);
+    border-color: rgba(180, 190, 254, 0.42);
+}
+
+/* --- Workspaces ----------------------------------------------------------- */
 #workspaces {
-    padding: 2px 6px;
+    padding: 3px 6px;
 }
 
 #workspaces button {
-    padding: 2px 8px;
-    margin: 2px;
-    border-radius: 7px;
-    color: #a6adc8;
-    background: transparent;
-    transition: background-color 150ms ease, color 150ms ease;
+    padding: 2px 9px;
+    margin: 0 2px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: rgba(166, 173, 200, 0.72);
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+#workspaces button.empty:not(.active):not(.urgent) {
+    color: rgba(166, 173, 200, 0.36);
 }
 
 #workspaces button:hover {
-    background-color: rgba(137, 180, 250, 0.18);
-    color: #cdd6f4;
+    background-color: rgba(180, 190, 254, 0.16);
+    border-color: rgba(180, 190, 254, 0.28);
+    color: #f7e3c3;
 }
 
 #workspaces button.active {
     background-color: #89b4fa;
-    color: #11111b;
+    border-color: #89b4fa;
+    color: #000000;
     font-weight: 700;
+}
+
+#workspaces button.active:hover {
+    background-color: #b4befe;
+    border-color: #b4befe;
+    color: #000000;
 }
 
 #workspaces button.urgent {
     background-color: #f38ba8;
-    color: #11111b;
+    border-color: #f38ba8;
+    color: #000000;
+    font-weight: 700;
 }
 
-#window {
-    color: #bac2de;
-    background-color: transparent;
-    border: none;
-}
-
+/* --- Reloj central -------------------------------------------------------- */
 #clock {
-    color: #cdd6f4;
+    color: #f7e3c3;
     font-weight: 600;
+    padding: 4px 16px;
 }
 
+/* --- Módulos derechos ----------------------------------------------------- */
 #backlight {
-    color: #f9e2af;
-}
-
-#pulseaudio {
-    color: #89b4fa;
-}
-
-#pulseaudio.muted {
-    color: #6c7086;
+    color: #b4befe;
 }
 
 #network {
@@ -89,22 +106,86 @@ window#waybar {
 
 #network.disconnected {
     color: #f38ba8;
+    border-color: rgba(243, 139, 168, 0.42);
+}
+
+#pulseaudio {
+    color: #89b4fa;
+}
+
+#pulseaudio.muted {
+    color: #f38ba8;
+    border-color: rgba(243, 139, 168, 0.42);
 }
 
 #battery {
-    color: #a6e3a1;
+    color: #f7e3c3;
 }
 
 #battery.charging,
 #battery.plugged {
-    color: #89b4fa;
+    color: #94e2d5;
+    border-color: rgba(148, 226, 213, 0.35);
 }
 
 #battery.warning:not(.charging) {
     color: #f9e2af;
+    border-color: rgba(249, 226, 175, 0.38);
 }
 
 #battery.critical:not(.charging) {
     color: #f38ba8;
+    border-color: rgba(243, 139, 168, 0.58);
     font-weight: 700;
+}
+
+/* --- Bandeja del sistema -------------------------------------------------- */
+#tray {
+    padding: 4px 11px;
+}
+
+#tray.empty {
+    background-color: transparent;
+    border: none;
+    padding: 0;
+}
+
+#tray > .passive {
+    -gtk-icon-effect: dim;
+}
+
+#tray > .needs-attention {
+    -gtk-icon-effect: highlight;
+    background-color: rgba(243, 139, 168, 0.25);
+    border-radius: 999px;
+}
+
+/* --- Tooltips y menús desplegables ---------------------------------------- */
+tooltip {
+    background-color: rgba(0, 0, 0, 0.90);
+    border: 1px solid rgba(137, 180, 250, 0.32);
+    border-radius: 10px;
+}
+
+tooltip label {
+    color: #f7e3c3;
+    padding: 4px 6px;
+}
+
+menu {
+    background-color: rgba(0, 0, 0, 0.92);
+    border: 1px solid rgba(137, 180, 250, 0.30);
+    border-radius: 10px;
+    padding: 4px;
+    color: #f7e3c3;
+}
+
+menuitem {
+    border-radius: 6px;
+    padding: 4px 10px;
+}
+
+menuitem:hover {
+    background-color: rgba(137, 180, 250, 0.22);
+    color: #f7e3c3;
 }

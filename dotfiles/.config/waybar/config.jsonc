@@ -1,27 +1,27 @@
 // -----------------------------------------------------------------------------
 // dotfiles/.config/waybar/config.jsonc
-// Barra superior minimalista para Hyprland: workspaces, reloj, red, volumen, batería
+// Barra superior flotante minimalista a juego con hyprlock.conf y SDDM ascii-wave
+// (negro translúcido sobre la galaxia ASCII + acentos Catppuccin).
 // -----------------------------------------------------------------------------
 {
     "layer": "top",
     "position": "top",
     "height": 34,
-    "spacing": 6,
-    "margin-top": 6,
-    "margin-left": 10,
-    "margin-right": 10,
+    "spacing": 8,
+    "margin-top": 8,
+    "margin-left": 12,
+    "margin-right": 12,
 
     "modules-left": [
-        "hyprland/workspaces",
-        "hyprland/window"
+        "hyprland/workspaces"
     ],
     "modules-center": [
         "clock"
     ],
     "modules-right": [
         "backlight",
-        "pulseaudio",
         "network",
+        "pulseaudio",
         "battery",
         "tray"
     ],
@@ -36,39 +36,53 @@
         }
     },
 
-    "hyprland/window": {
-        "max-length": 48,
-        "separate-outputs": true
-    },
-
     "clock": {
-        "format": "󰥔 {:%a %d %b  %H:%M}",
-        "tooltip-format": "<tt><small>{calendar}</small></tt>"
+        "format": "󰥔  {:%H:%M  ·  %a %d %b}",
+        "format-alt": "󰃭  {:%A, %d de %B %Y  ·  %H:%M}",
+        "tooltip-format": "<tt><small>{calendar}</small></tt>",
+        "calendar": {
+            "mode": "month",
+            "format": {
+                "months": "<span color='#94e2d5'><b>{}</b></span>",
+                "days": "<span color='#f7e3c3'>{}</span>",
+                "weekdays": "<span color='#b4befe'><b>{}</b></span>",
+                "today": "<span color='#89b4fa'><b><u>{}</u></b></span>"
+            }
+        }
     },
 
     "backlight": {
-        "format": "󰃠 {percent}%",
+        "format": "{icon} {percent}%",
+        "format-icons": ["󰃞", "󰃟", "󰃠"],
+        "tooltip-format": "Brillo: {percent}%",
         "on-scroll-up": "brightnessctl -e4 -n2 set 5%+",
         "on-scroll-down": "brightnessctl -e4 -n2 set 5%-"
+    },
+
+    "network": {
+        "format-wifi": "{icon} {signalStrength}%",
+        "format-ethernet": "󰈀 eth",
+        "format-disconnected": "󰤭 off",
+        "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+        "tooltip-format-wifi": "{essid} · {ipaddr}/{cidr} ({signalStrength}%)",
+        "tooltip-format-ethernet": "{ifname} · {ipaddr}/{cidr}",
+        "tooltip-format-disconnected": "Sin conexión"
     },
 
     "pulseaudio": {
         "format": "{icon} {volume}%",
         "format-muted": "󰝟 mute",
+        "format-bluetooth": "󰂯 {volume}%",
         "format-icons": {
             "headphone": "󰋋",
+            "hands-free": "󰋋",
+            "headset": "󰋋",
             "default": ["󰕿", "󰖀", "󰕾"]
         },
+        "tooltip-format": "{desc} · {volume}%",
         "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
         "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+",
         "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
-    },
-
-    "network": {
-        "format-wifi": "󰤨 {essid} ({signalStrength}%)",
-        "format-ethernet": "󰈀 {ifname}",
-        "format-disconnected": "󰤭 Sin red",
-        "tooltip-format": "{ifname}: {ipaddr}/{cidr}"
     },
 
     "battery": {
@@ -80,10 +94,11 @@
         "format-charging": "󰂄 {capacity}%",
         "format-plugged": "󰚥 {capacity}%",
         "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰁹"],
-        "tooltip-format": "{timeTo} ({power}W)"
+        "tooltip-format": "{timeTo} · {power}W"
     },
 
     "tray": {
+        "icon-size": 15,
         "spacing": 8
     }
 }
