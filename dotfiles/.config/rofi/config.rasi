@@ -11,7 +11,7 @@ configuration {
     display-run:         "󰆍";
     display-window:      "󱂬";
     drun-display-format: "{name}";
-    font:                "JetBrainsMono Nerd Font Mono 12";
+    font:                "Inter 12";
 }
 
 @theme "/dev/null"
@@ -61,11 +61,13 @@ inputbar {
 
 prompt {
     text-color:       @lavender;
-    font:             "JetBrainsMono Nerd Font Mono Bold 13";
+    font:             "JetBrainsMono Nerd Font Mono Medium 13";
+    vertical-align:   0.5;
 }
 
 entry {
     text-color:        @fg;
+    font:              "Inter Medium 12";
     placeholder:       "Buscar...";
     placeholder-color: @fg-muted;
     cursor:            text;

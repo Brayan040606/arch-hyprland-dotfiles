@@ -1,0 +1,24 @@
+# -----------------------------------------------------------------------------
+# dotfiles/.config/cava/config
+# Configuración standalone de cava (Catppuccin #89b4fa -> #b4befe).
+# Para el overlay inferior de Quickshell se usa quickshell/cava-raw.conf.
+# -----------------------------------------------------------------------------
+
+[general]
+framerate = 60
+autosens = 1
+bars = 0
+
+[input]
+method = pipewire
+source = auto
+
+[color]
+gradient = 1
+gradient_count = 3
+gradient_color_1 = '#89b4fa'
+gradient_color_2 = '#b4befe'
+gradient_color_3 = '#94e2d5'
+
+[smoothing]
+noise_reduction = 72

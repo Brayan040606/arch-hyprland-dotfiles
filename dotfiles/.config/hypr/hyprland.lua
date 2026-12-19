@@ -59,6 +59,7 @@ hl.on("hyprland.start", function()
             .. "hyprpaper; fi"
     )
     hl.exec_cmd('[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hypridle.conf" ] && hypridle')
+    hl.exec_cmd("command -v qs >/dev/null 2>&1 && qs -n -d")
 end)
 
 -- ============================ APARIENCIA Y LAYOUT ============================
@@ -156,6 +157,9 @@ hl.bind(mainMod .. " + M", hl.dsp.exit(), { description = "Salir de Hyprland" })
 
 -- Gestión de ventanas y utilidades
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), { description = "Alternar flotante" })
+hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("qs ipc call dashboard toggle"), { description = "Alternar dashboard (Quickshell)" })
+hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("qs ipc call control toggle"), { description = "Alternar centro de control (Quickshell)" })
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("qs ipc call cava toggle"), { description = "Alternar visualizador de audio (cava)" })
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }), { description = "Pantalla completa" })
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Alternar orientación dwindle" })
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(lockscreen), { description = "Bloquear pantalla" })
@@ -231,6 +235,20 @@ hl.layer_rule({
 hl.layer_rule({
     name = "blur-waybar",
     match = { namespace = "waybar" },
+    blur = true,
+    ignore_alpha = 0.2,
+})
+
+hl.layer_rule({
+    name = "blur-qs-dashboard",
+    match = { namespace = "qs-dashboard" },
+    blur = true,
+    ignore_alpha = 0.2,
+})
+
+hl.layer_rule({
+    name = "blur-qs-control",
+    match = { namespace = "qs-control" },
     blur = true,
     ignore_alpha = 0.2,
 })
