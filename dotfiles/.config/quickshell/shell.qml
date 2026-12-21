@@ -23,6 +23,11 @@ ShellRoot {
         theme: sharedTheme
     }
 
+    AIChat {
+        id: aiChat
+        theme: sharedTheme
+    }
+
     AudioVisualizer {
         id: audioVis
         theme: sharedTheme
@@ -32,12 +37,16 @@ ShellRoot {
         target: "dashboard"
 
         function toggle(): void {
-            if (!dashboard.open) controlCenter.open = false
+            if (!dashboard.open) {
+                controlCenter.open = false
+                aiChat.open = false
+            }
             dashboard.open = !dashboard.open
         }
 
         function open(): void {
             controlCenter.open = false
+            aiChat.open = false
             dashboard.open = true
         }
 
@@ -67,6 +76,24 @@ ShellRoot {
 
         function close(): void {
             controlCenter.open = false
+        }
+    }
+
+    IpcHandler {
+        target: "aichat"
+
+        function toggle(): void {
+            if (!aiChat.open) dashboard.open = false
+            aiChat.open = !aiChat.open
+        }
+
+        function open(): void {
+            dashboard.open = false
+            aiChat.open = true
+        }
+
+        function close(): void {
+            aiChat.open = false
         }
     }
 

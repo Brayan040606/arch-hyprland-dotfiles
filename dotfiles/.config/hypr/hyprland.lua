@@ -26,6 +26,7 @@ hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 hl.env("GDK_BACKEND", "wayland,x11,*")
 hl.env("SDL_VIDEODRIVER", "wayland")
 hl.env("CLUTTER_BACKEND", "wayland")
+-- hl.env("AQ_DRM_DEVICES", "/dev/dri/by-path/pci-0000:00:02.0-card:/dev/dri/by-path/pci-0000:01:00.0-card")
 
 -- ============================ MÓDULO OPCIONAL NVIDIA =========================
 -- Carga ~/.config/hypr/nvidia.lua solo si existe (generado en equipos NVIDIA
@@ -160,6 +161,7 @@ hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), { descrip
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("qs ipc call dashboard toggle"), { description = "Alternar dashboard (Quickshell)" })
 hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("qs ipc call control toggle"), { description = "Alternar centro de control (Quickshell)" })
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("qs ipc call cava toggle"), { description = "Alternar visualizador de audio (cava)" })
+hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("qs ipc call aichat toggle"), { description = "Alternar chat IA (Quickshell)" })
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }), { description = "Pantalla completa" })
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Alternar orientación dwindle" })
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(lockscreen), { description = "Bloquear pantalla" })
@@ -249,6 +251,13 @@ hl.layer_rule({
 hl.layer_rule({
     name = "blur-qs-control",
     match = { namespace = "qs-control" },
+    blur = true,
+    ignore_alpha = 0.2,
+})
+
+hl.layer_rule({
+    name = "blur-qs-aichat",
+    match = { namespace = "qs-aichat" },
     blur = true,
     ignore_alpha = 0.2,
 })

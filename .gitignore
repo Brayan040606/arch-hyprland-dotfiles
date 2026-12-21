@@ -2,11 +2,16 @@
 dotfiles/.config/hypr/nvidia.lua
 dotfiles/.config/hypr/nvidia.conf
 dotfiles/.config/hypr/monitors.local.lua
+**/ai_config.json
+**/ai_history.json
+.env
+.env.*
 
 # Temporales de compilación y respaldos
 __pycache__/
 *.py[cod]
 yay-build.*
+*.tmp
 *.bak
 *.bak-*
 *.orig

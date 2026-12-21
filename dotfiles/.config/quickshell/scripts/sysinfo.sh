@@ -8,6 +8,7 @@ set -euo pipefail
 
 python3 - <<'PY'
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -115,28 +116,35 @@ if not cached_ok:
             pass
 
 
+SELF_PID = os.getpid()
+PARENT_PID = os.getppid()
+
+
 def top_procs(sort_key: str):
-    out = run(["ps", "-eo", "comm,pcpu,pmem", "--no-headers", f"--sort=-{sort_key}"])
+    out = run(["ps", "-eo", "pid,ppid,pcpu,pmem,comm", "--no-headers", f"--sort=-{sort_key}"])
     rows = []
-    for line in out.splitlines()[:5]:
-        parts = line.split(None, 2)
-        if len(parts) < 3:
+    for line in out.splitlines():
+        parts = line.split(None, 4)
+        if len(parts) < 5:
             continue
-        # ps puede incluir espacios en comm si no usamos formato fijo; usar rsplit
-        rparts = line.rsplit(None, 2)
-        if len(rparts) != 3:
-            continue
-        name, cpu_s, mem_s = rparts
+        pid_s, ppid_s, cpu_s, mem_s, name = parts
         try:
+            pid = int(pid_s)
+            ppid = int(ppid_s)
             cpu_v = float(cpu_s)
             mem_v = float(mem_s)
         except ValueError:
+            continue
+        # Excluye sysinfo.sh, este proceso python3 y subprocesos propios (p. ej. ps)
+        if pid in (SELF_PID, PARENT_PID) or ppid == SELF_PID:
             continue
         rows.append({
             "name": name.strip()[:22],
             "cpu": round(cpu_v, 1),
             "mem": round(mem_v, 1),
         })
+        if len(rows) >= 5:
+            break
     return rows
 
 
