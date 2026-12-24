@@ -23,8 +23,8 @@ pkill -x hyprpaper >/dev/null 2>&1 || true
 pkill -x mpvpaper >/dev/null 2>&1 || true
 rm -f "${SOCKET}"
 
-# -f: fork en segundo plano | -p: auto-pausa si una ventana opaca oculta el fondo
+# -f: fork en segundo plano | -p -a max: auto-pausa al cubrir fondo o maximizar/fullscreen
 # '*': aplica a cualquier monitor conectado (portabilidad según RULES.md)
-exec mpvpaper -f -p \
-    -o "no-audio loop hwdec=auto-safe input-ipc-server=${SOCKET}" \
+exec mpvpaper -f -p -a max \
+    -o "no-audio loop-file=inf hwdec=vaapi,auto-safe cache=no demuxer-max-bytes=8M demuxer-max-back-bytes=4M vd-lavc-dr=yes input-ipc-server=${SOCKET}" \
     '*' "${VIDEO}"
