@@ -37,6 +37,7 @@ Row {
         const base = (xdg && xdg.length > 0) ? xdg : (Quickshell.env("HOME") + "/.local/share")
         return base + "/quickshell"
     }
+    readonly property string backendBin: Quickshell.env("HOME") + "/.local/bin/qs-backend"
     readonly property string notesPath: dataDir + "/notes.txt"
     property bool dataReady: false
 
@@ -65,7 +66,7 @@ Row {
 
     Process {
         id: sysProc
-        command: [sp.configDir + "/scripts/sysinfo.sh"]
+        command: [sp.backendBin, "sysinfo"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -148,6 +149,8 @@ Row {
             height: 210
             radius: sp.theme.radiusCard
             color: sp.theme.cardBg
+            border.width: 1
+            border.color: sp.theme.borderSubtle
 
             Column {
                 anchors.fill: parent
@@ -248,6 +251,8 @@ Row {
             height: parent.height - 210 - 14
             radius: sp.theme.radiusCard
             color: sp.theme.cardBg
+            border.width: 1
+            border.color: sp.theme.borderSubtle
 
             Column {
                 anchors.fill: parent
@@ -256,9 +261,9 @@ Row {
 
                 Repeater {
                     model: [
-                        { icon: "󰥔", label: "Uptime", val: sp.uptimeText, col: sp.theme.teal },
-                        { icon: "󰌽", label: "Kernel", val: sp.kernelText, col: sp.theme.lavender },
-                        { icon: "󰏖", label: "Paquetes", val: sp.pkgCount, col: sp.theme.blue }
+                        { icon: "󰥔", label: "Uptime", val: sp.uptimeText, col: sp.theme.muted },
+                        { icon: "󰌽", label: "Kernel", val: sp.kernelText, col: sp.theme.muted },
+                        { icon: "󰏖", label: "Paquetes", val: sp.pkgCount, col: sp.theme.muted }
                     ]
 
                     delegate: Item {
@@ -316,6 +321,8 @@ Row {
         height: parent.height
         radius: sp.theme.radiusCard
         color: sp.theme.cardBg
+        border.width: 1
+        border.color: sp.theme.borderSubtle
 
         readonly property var activeList: sp.procSort === "cpu" ? sp.topCpu : sp.topMem
 
@@ -412,7 +419,7 @@ Row {
                         readonly property real metricVal: sp.procSort === "cpu"
                             ? Math.max(0, Math.min(100, Number(pRow.modelData.cpu) || 0))
                             : Math.max(0, Math.min(100, Number(pRow.modelData.mem) || 0))
-                        readonly property color barCol: sp.procSort === "cpu" ? sp.theme.blue : sp.theme.lavender
+                        readonly property color barCol: sp.procSort === "cpu" ? sp.theme.accent : "#b4c0d0"
 
                         Item {
                             anchors.fill: parent
@@ -476,6 +483,8 @@ Row {
         height: parent.height
         radius: sp.theme.radiusCard
         color: sp.theme.cardBg
+        border.width: 1
+        border.color: sp.theme.borderSubtle
 
         Column {
             anchors.fill: parent
@@ -494,7 +503,7 @@ Row {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "󰎞"
-                        color: sp.theme.amber
+                        color: sp.theme.accent
                         font.family: sp.theme.iconFont
                         font.pixelSize: 16
                     }
@@ -515,14 +524,14 @@ Row {
                     height: 20
                     radius: 10
                     color: sp.notesDirty
-                        ? Qt.rgba(249 / 255, 226 / 255, 175 / 255, 0.16)
-                        : Qt.rgba(148 / 255, 226 / 255, 213 / 255, 0.14)
+                        ? Qt.rgba(217 / 255, 169 / 255, 108 / 255, 0.14)
+                        : Qt.rgba(215 / 255, 225 / 255, 240 / 255, 0.08)
 
                     Text {
                         id: nsLbl
                         anchors.centerIn: parent
                         text: sp.notesStatus
-                        color: sp.notesDirty ? sp.theme.amber : sp.theme.teal
+                        color: sp.notesDirty ? sp.theme.amber : sp.theme.muted
                         font.family: sp.theme.uiFont
                         font.pixelSize: 10
                         font.weight: Font.Medium
@@ -533,10 +542,10 @@ Row {
             Rectangle {
                 width: parent.width
                 height: parent.height - 36
-                radius: 14
-                color: Qt.rgba(0, 0, 0, 0.34)
-                border.width: notesEdit.activeFocus ? 1 : 0
-                border.color: Qt.rgba(sp.theme.blue.r, sp.theme.blue.g, sp.theme.blue.b, 0.45)
+                radius: 11
+                color: Qt.rgba(6 / 255, 8 / 255, 12 / 255, 0.48)
+                border.width: 1
+                border.color: notesEdit.activeFocus ? sp.theme.borderActive : sp.theme.borderSubtle
 
                 Flickable {
                     id: notesFlick

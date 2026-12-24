@@ -46,6 +46,7 @@ PanelWindow {
 
     onActiveChanged: {
         if (!vis.active) {
+            cavaProc.lastRaw = ""
             const zero = []
             for (let i = 0; i < vis.barCount; i++) zero.push(0)
             vis.bars = zero
@@ -54,13 +55,15 @@ PanelWindow {
 
     Process {
         id: cavaProc
+        property string lastRaw: ""
         running: vis.active
         command: ["cava", "-p", vis.cavaConfig]
 
         stdout: SplitParser {
             onRead: data => {
                 const raw = data.trim()
-                if (raw.length === 0) return
+                if (raw.length === 0 || raw === cavaProc.lastRaw) return
+                cavaProc.lastRaw = raw
                 const parts = raw.split(";")
                 const out = []
                 for (let i = 0; i < vis.barCount; i++) {
@@ -104,15 +107,18 @@ PanelWindow {
                         opacity: 0.25 + 0.72 * slot.level
 
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: vis.theme.lavender }
-                            GradientStop { position: 1.0; color: vis.theme.blue }
+                            GradientStop { position: 0.0; color: vis.theme.accentHover }
+                            GradientStop { position: 0.45; color: vis.theme.accent }
+                            GradientStop { position: 1.0; color: vis.theme.muted }
                         }
 
                         Behavior on height {
+                            enabled: vis.active && vis.visible
                             NumberAnimation { duration: 45; easing.type: Easing.OutQuad }
                         }
 
                         Behavior on opacity {
+                            enabled: vis.active && vis.visible
                             NumberAnimation { duration: 60 }
                         }
                     }

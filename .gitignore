@@ -9,6 +9,7 @@ dotfiles/.config/hypr/monitors.local.lua
 
 # Temporales de compilación y respaldos
 __pycache__/
+**/target/
 *.py[cod]
 yay-build.*
 *.tmp

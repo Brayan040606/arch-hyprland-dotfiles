@@ -112,8 +112,8 @@ Row {
     property int pomoRemSec: 25 * 60
 
     readonly property color pomoAccent: fp.pomoModeMin === 25
-        ? fp.theme.blue
-        : (fp.pomoModeMin === 5 ? fp.theme.teal : fp.theme.lavender)
+        ? fp.theme.accent
+        : (fp.pomoModeMin === 5 ? "#b4c0d0" : "#9aa8bc")
     readonly property string pomoModeLabel: fp.pomoModeMin === 25
         ? "Enfoque"
         : (fp.pomoModeMin === 5 ? "Descanso corto" : "Descanso largo")
@@ -242,6 +242,8 @@ Row {
         height: parent.height
         radius: fp.theme.radiusCard
         color: fp.theme.cardBg
+        border.width: 1
+        border.color: fp.theme.borderSubtle
 
         Column {
             anchors.fill: parent
@@ -328,7 +330,7 @@ Row {
                         Text {
                             anchors.centerIn: parent
                             text: wdCell.modelData
-                            color: wdCell.index >= 5 ? fp.theme.lavender : fp.theme.muted
+                            color: wdCell.index >= 5 ? fp.theme.textSoft : fp.theme.muted
                             font.family: fp.theme.uiFont
                             font.pixelSize: 11
                             font.weight: Font.DemiBold
@@ -385,6 +387,8 @@ Row {
         height: parent.height
         radius: fp.theme.radiusCard
         color: fp.theme.cardBg
+        border.width: 1
+        border.color: fp.theme.borderSubtle
 
         Column {
             anchors.centerIn: parent
@@ -598,6 +602,8 @@ Row {
         height: parent.height
         radius: fp.theme.radiusCard
         color: fp.theme.cardBg
+        border.width: 1
+        border.color: fp.theme.borderSubtle
 
         Column {
             anchors.fill: parent
@@ -656,12 +662,12 @@ Row {
             Rectangle {
                 width: parent.width
                 height: 36
-                radius: 12
-                color: Qt.rgba(0, 0, 0, 0.36)
+                radius: 10
+                color: Qt.rgba(6 / 255, 8 / 255, 12 / 255, 0.50)
                 border.width: 1
                 border.color: todoInput.activeFocus
-                    ? Qt.rgba(fp.theme.blue.r, fp.theme.blue.g, fp.theme.blue.b, 0.65)
-                    : Qt.rgba(255 / 255, 255 / 255, 255 / 255, 0.08)
+                    ? fp.theme.borderActive
+                    : fp.theme.borderSubtle
 
                 TextInput {
                     id: todoInput

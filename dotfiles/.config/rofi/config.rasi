@@ -1,7 +1,7 @@
 /* -----------------------------------------------------------------------------
  * dotfiles/.config/rofi/config.rasi
- * Lanzador flotante minimalista negro translúcido + Catppuccin (Rofi 2.x)
- * a juego con Waybar, hyprlock.conf y SDDM ascii-wave.
+ * Lanzador flotante minimalista Obsidian / Platinum Metallic (Rofi 2.x)
+ * Radios 22px / 12px, bordes 1px platino/acero y selección en platino cepillado.
  * -------------------------------------------------------------------------- */
 
 configuration {
@@ -17,16 +17,16 @@ configuration {
 @theme "/dev/null"
 
 * {
-    bg:          rgba(0, 0, 0, 0.78);
-    bg-input:    rgba(0, 0, 0, 0.56);
-    fg:          #f7e3c3;
-    fg-muted:    rgba(166, 173, 200, 0.62);
-    accent:      #89b4fa;
-    lavender:    #b4befe;
-    active:      #94e2d5;
-    urgent:      #f38ba8;
-    border-col:  rgba(137, 180, 250, 0.30);
-    input-bdr:   rgba(180, 190, 254, 0.32);
+    bg:          rgba(9, 11, 16, 0.84);
+    bg-input:    rgba(215, 225, 240, 0.048);
+    fg:          #eef3fb;
+    fg-muted:    rgba(140, 152, 170, 0.72);
+    accent:      #dce4f0;
+    accent-fg:   #080a0f;
+    active:      #7ec4b6;
+    urgent:      #e06c75;
+    border-col:  rgba(215, 225, 240, 0.18);
+    input-bdr:   rgba(225, 234, 248, 0.22);
 
     background-color: transparent;
     text-color:       @fg;
@@ -40,8 +40,8 @@ window {
     background-color: @bg;
     border:           1px solid;
     border-color:     @border-col;
-    border-radius:    14px;
-    padding:          14px;
+    border-radius:    22px;
+    padding:          16px;
 }
 
 mainbox {
@@ -53,14 +53,14 @@ inputbar {
     background-color: @bg-input;
     border:           1px solid;
     border-color:     @input-bdr;
-    border-radius:    10px;
+    border-radius:    12px;
     padding:          10px 14px;
     spacing:          10px;
     children:         [ prompt, entry ];
 }
 
 prompt {
-    text-color:       @lavender;
+    text-color:       @accent;
     font:             "JetBrainsMono Nerd Font Mono Medium 13";
     vertical-align:   0.5;
 }
@@ -83,9 +83,9 @@ listview {
 }
 
 element {
-    padding:          8px 12px;
-    border-radius:    10px;
-    spacing:          10px;
+    padding:          9px 13px;
+    border-radius:    11px;
+    spacing:          11px;
 }
 
 element normal.normal,
@@ -109,12 +109,12 @@ element alternate.urgent {
 element selected.normal,
 element selected.active {
     background-color: @accent;
-    text-color:       #000000;
+    text-color:       @accent-fg;
 }
 
 element selected.urgent {
     background-color: @urgent;
-    text-color:       #000000;
+    text-color:       @accent-fg;
 }
 
 element-icon {
