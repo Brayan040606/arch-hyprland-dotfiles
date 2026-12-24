@@ -31,6 +31,8 @@ PanelWindow {
         const base = (xdg && xdg.length > 0) ? xdg : (Quickshell.env("HOME") + "/.config")
         return base + "/quickshell"
     }
+    readonly property string backendBin: Quickshell.env("HOME") + "/.local/bin/qs-backend"
+    property double lastWeatherFetchMs: 0
     readonly property string currentUser: Quickshell.env("USER") || "usuario"
     readonly property string userInitial: currentUser.length > 0 ? currentUser.charAt(0).toUpperCase() : "U"
 
@@ -67,6 +69,8 @@ PanelWindow {
     property string mediaTitle: "Sin reproducción"
     property string mediaArtist: ""
     property string mediaArt: ""
+    property string mediaArtSource: ""
+    property int artRetryCount: 0
 
     property bool lyricsMode: false
     property bool lyricsLoading: false
@@ -79,6 +83,9 @@ PanelWindow {
 
     property int notifCount: 0
     property bool notifDnd: false
+    signal toggleNotifications()
+    signal toggleDnd()
+    signal clearNotifications()
 
     // Visible durante la animación de entrada/salida para fade suave
     visible: dash.open || closeAnim.running || panelWrap.opacity > 0.005
@@ -114,18 +121,73 @@ PanelWindow {
             panelItem.forceActiveFocus()
         }
         dash.currentPage = clamped
+        if (clamped === 0 && dash.open) {
+            dash.refreshAll()
+        }
     }
 
     function refreshAll() {
         if (!metricsProc.running) metricsProc.running = true
         if (!mediaProc.running) mediaProc.running = true
-        if (!notifCountProc.running) notifCountProc.running = true
-        if (!notifDndProc.running) notifDndProc.running = true
     }
 
     function formatSpeed(kbps) {
         if (kbps >= 1024) return (kbps / 1024.0).toFixed(1) + "M"
         return kbps + "k"
+    }
+
+    function normalizeArtUrl(rawUrl) {
+        let u = String(rawUrl || "").trim()
+        if (u.length === 0) return ""
+        u = u.replace(/^https?:\/\/open\.spotify\.com\/image\//i, "https://i.scdn.co/image/")
+        if (u.startsWith("/")) {
+            u = "file://" + u
+        } else if (/^file:\/[^\/]/.test(u)) {
+            u = "file://" + u.slice(5)
+        }
+        return u
+    }
+
+    function reloadMediaArt() {
+        const target = dash.mediaArt
+        if (target.length === 0) {
+            dash.mediaArtSource = ""
+            return
+        }
+        dash.mediaArtSource = ""
+        Qt.callLater(function() {
+            if (dash.mediaArt === target) {
+                dash.mediaArtSource = target
+            }
+        })
+    }
+
+    function setMediaArt(rawUrl, forceReload) {
+        const norm = dash.normalizeArtUrl(rawUrl)
+        if (norm.length === 0) {
+            artRetryTimer.stop()
+            dash.artRetryCount = 0
+            dash.mediaArt = ""
+            dash.mediaArtSource = ""
+            return
+        }
+        if (norm !== dash.mediaArt) {
+            artRetryTimer.stop()
+            dash.artRetryCount = 0
+            dash.mediaArt = norm
+            dash.mediaArtSource = norm
+        } else if (forceReload) {
+            artRetryTimer.stop()
+            dash.artRetryCount = 0
+            dash.reloadMediaArt()
+        }
+    }
+
+    function scheduleArtRetry() {
+        if (dash.mediaArt.length === 0 || dash.artRetryCount >= 2) return
+        dash.artRetryCount += 1
+        artRetryTimer.interval = (dash.artRetryCount === 1) ? 400 : 1200
+        artRetryTimer.restart()
     }
 
     function fetchLyrics(force) {
@@ -172,12 +234,15 @@ PanelWindow {
             dash.resetSwipeAccum()
             dash.now = new Date()
             dash.hoveredPowerLabel = ""
-            dash.refreshAll()
             panelItem.forceActiveFocus()
             openAnim.restart()
+            // Difiere fork() de subprocesos 1 frame para que el commit inicial Wayland sea inmediato
+            openRefreshTimer.restart()
         } else {
+            openRefreshTimer.stop()
             dash.resetSwipeAccum()
             swipeResetTimer.stop()
+            artRetryTimer.stop()
             systemPage.flushNotes()
             dash.clearAllInputFocus()
             openAnim.stop()
@@ -185,32 +250,48 @@ PanelWindow {
         }
     }
 
-    Component.onCompleted: {
-        dash.refreshAll()
+    Timer {
+        id: openRefreshTimer
+        interval: 16
+        repeat: false
+        onTriggered: {
+            if (!dash.open) return
+            dash.refreshAll()
+            if (dash.mediaArt.length > 0 && artImg.status === Image.Error) {
+                dash.artRetryCount = 0
+                dash.reloadMediaArt()
+            }
+            const nowMs = Date.now()
+            if ((dash.wTemp === "--" || (nowMs - dash.lastWeatherFetchMs) > 900000) && !weatherProc.running) {
+                dash.lastWeatherFetchMs = nowMs
+                weatherProc.forceRefresh = false
+                weatherProc.running = true
+            }
+        }
     }
 
-    // --- Animaciones entrada / salida (180ms, Easing.OutCubic) ---------------
+    // --- Animaciones entrada / salida (135ms/125ms, Easing.OutCubic) ---------
     ParallelAnimation {
         id: openAnim
         NumberAnimation {
             target: panelWrap
             property: "opacity"
             to: 1.0
-            duration: 180
+            duration: 135
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: panelWrap
             property: "scale"
             to: 1.0
-            duration: 180
+            duration: 135
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: dimBackdrop
             property: "opacity"
             to: 1.0
-            duration: 180
+            duration: 135
             easing.type: Easing.OutCubic
         }
     }
@@ -221,21 +302,21 @@ PanelWindow {
             target: panelWrap
             property: "opacity"
             to: 0.0
-            duration: 180
+            duration: 125
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: panelWrap
             property: "scale"
-            to: 0.96
-            duration: 180
+            to: 0.975
+            duration: 125
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: dimBackdrop
             property: "opacity"
             to: 0.0
-            duration: 180
+            duration: 125
             easing.type: Easing.OutCubic
         }
     }
@@ -262,7 +343,7 @@ PanelWindow {
 
     Process {
         id: metricsProc
-        command: [dash.configDir + "/scripts/metrics.sh"]
+        command: [dash.backendBin, "metrics"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -283,9 +364,13 @@ PanelWindow {
 
     Process {
         id: weatherProc
-        command: [dash.configDir + "/scripts/weather.sh"]
+        property bool forceRefresh: false
+        command: weatherProc.forceRefresh
+            ? [dash.backendBin, "weather", "--refresh"]
+            : [dash.backendBin, "weather"]
         stdout: StdioCollector {
             onStreamFinished: {
+                weatherProc.forceRefresh = false
                 try {
                     const w = JSON.parse(this.text.trim())
                     dash.wIcon = w.icon ?? "󰖐"
@@ -297,29 +382,36 @@ PanelWindow {
                 } catch (e) {}
             }
         }
+        onExited: weatherProc.forceRefresh = false
     }
 
     Process {
         id: mediaProc
-        command: ["playerctl", "metadata", "--format", "{{status}}|||{{title}}|||{{artist}}|||{{mpris:artUrl}}"]
+        command: ["playerctl", "metadata", "--format", "{{status}}\u001f{{title}}\u001f{{artist}}\u001f{{mpris:artUrl}}"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const raw = this.text.trim()
-                if (raw.length === 0) {
+                const raw = this.text.replace(/[\r\n]+$/, "")
+                if (raw.trim().length === 0) {
                     dash.mediaStatus = "Stopped"
                     dash.mediaTitle = "Sin reproducción"
                     dash.mediaArtist = ""
-                    dash.mediaArt = ""
+                    dash.setMediaArt("", false)
                     return
                 }
-                const parts = raw.split("|||")
-                const prevKey = dash.mediaArtist + "|" + dash.mediaTitle
-                dash.mediaStatus = parts[0] || "Stopped"
-                dash.mediaTitle = parts[1] || "Sin título"
-                dash.mediaArtist = parts[2] || ""
-                dash.mediaArt = parts[3] || ""
-                const newKey = dash.mediaArtist + "|" + dash.mediaTitle
-                if (dash.lyricsMode && dash.open && newKey !== prevKey) {
+                const parts = raw.split("\u001f")
+                const prevKey = dash.mediaArtist + "\u001f" + dash.mediaTitle
+                const nextStatus = (parts[0] || "").trim() || "Stopped"
+                const nextTitle = (parts[1] || "").replace(/[\r\n]+/g, " ").trim() || "Sin título"
+                const nextArtist = (parts[2] || "").replace(/[\r\n]+/g, " ").trim()
+                const nextArt = (parts.length > 3 ? parts.slice(3).join("\u001f") : "").trim()
+                const newKey = nextArtist + "\u001f" + nextTitle
+                const trackChanged = newKey !== prevKey
+
+                dash.mediaStatus = nextStatus
+                dash.mediaTitle = nextTitle
+                dash.mediaArtist = nextArtist
+                dash.setMediaArt(nextArt, trackChanged)
+                if (dash.lyricsMode && dash.open && trackChanged) {
                     dash.fetchLyrics(true)
                 }
             }
@@ -329,7 +421,18 @@ PanelWindow {
                 dash.mediaStatus = "Stopped"
                 dash.mediaTitle = "Sin reproducción"
                 dash.mediaArtist = ""
-                dash.mediaArt = ""
+                dash.setMediaArt("", false)
+            }
+        }
+    }
+
+    Timer {
+        id: artRetryTimer
+        interval: 400
+        repeat: false
+        onTriggered: {
+            if (dash.mediaArt.length > 0 && artImg.status !== Image.Ready) {
+                dash.reloadMediaArt()
             }
         }
     }
@@ -385,27 +488,6 @@ PanelWindow {
         }
     }
 
-    Process {
-        id: notifCountProc
-        command: ["swaync-client", "-c"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const n = parseInt(this.text.trim(), 10)
-                dash.notifCount = isNaN(n) ? 0 : n
-            }
-        }
-    }
-
-    Process {
-        id: notifDndProc
-        command: ["swaync-client", "-D"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                dash.notifDnd = this.text.trim() === "true"
-            }
-        }
-    }
-
     Timer {
         id: swipeCooldown
         interval: 350
@@ -422,7 +504,7 @@ PanelWindow {
 
     Timer {
         interval: 1000
-        running: dash.open
+        running: dash.open && dash.currentPage === 0
         repeat: true
         onTriggered: {
             dash.now = new Date()
@@ -432,22 +514,24 @@ PanelWindow {
 
     Timer {
         interval: 2000
-        running: dash.open
+        running: dash.open && dash.currentPage === 0
         repeat: true
         onTriggered: {
             if (!metricsProc.running) metricsProc.running = true
-            if (!notifCountProc.running) notifCountProc.running = true
-            if (!notifDndProc.running) notifDndProc.running = true
         }
     }
 
     Timer {
-        interval: 1800000
-        running: true
+        interval: 900000
+        running: dash.open && dash.currentPage === 0
         repeat: true
-        triggeredOnStart: true
+        triggeredOnStart: false
         onTriggered: {
-            if (!weatherProc.running) weatherProc.running = true
+            if (!weatherProc.running) {
+                dash.lastWeatherFetchMs = Date.now()
+                weatherProc.forceRefresh = false
+                weatherProc.running = true
+            }
         }
     }
 
@@ -463,11 +547,13 @@ PanelWindow {
 
         readonly property real clampedRatio: Math.max(0.0, Math.min(1.0, lcard.ratio))
 
-        // Fondo glass translúcido sin borde duro
+        // Fondo glass translúcido con borde platino 1px
         Rectangle {
             anchors.fill: parent
             radius: dash.theme.radiusCard
             color: dash.theme.cardBg
+            border.width: 1
+            border.color: dash.theme.borderSubtle
         }
 
         // Máscara redondeada para el relleno líquido
@@ -505,6 +591,7 @@ PanelWindow {
                 }
 
                 Behavior on height {
+                    enabled: dash.open && dash.currentPage === 0
                     NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
                 }
             }
@@ -615,7 +702,7 @@ PanelWindow {
         width: Math.min(parent.width - 64, 1080)
         height: 458
         opacity: 0.0
-        scale: 0.96
+        scale: 0.975
 
         // Panel principal glassmorphism (sin halo gris exterior, borde especular 1px)
         Rectangle {
@@ -624,7 +711,7 @@ PanelWindow {
             radius: dash.theme.radiusOuter
             color: dash.theme.panelBg
             border.width: 1
-            border.color: dash.theme.rimLight
+            border.color: dash.theme.borderHover
             focus: true
 
             Keys.onEscapePressed: {
@@ -760,16 +847,22 @@ PanelWindow {
 
                     Behavior on x {
                         NumberAnimation {
-                            duration: 220
+                            id: pageSlideAnim
+                            duration: 200
                             easing.type: Easing.OutCubic
                         }
                     }
 
                     // --- Página 1: Inicio (diseño original intacto) ---
-                    Row {
+                    Item {
                         width: carouselViewport.width
                         height: carouselViewport.height
-                        spacing: 18
+
+                        Row {
+                            width: carouselViewport.width
+                            height: carouselViewport.height
+                            spacing: 18
+                            visible: dash.currentPage === 0 || pageSlideAnim.running
 
                 // ============================================================
                 // COLUMNA IZQUIERDA: Clima compacto + 3 bloques líquidos + Red
@@ -786,6 +879,8 @@ PanelWindow {
                         height: 112
                         radius: dash.theme.radiusCard
                         color: dash.theme.cardBg
+                        border.width: 1
+                        border.color: dash.theme.borderSubtle
 
                         // Sheen sutil superior
                         Rectangle {
@@ -793,7 +888,7 @@ PanelWindow {
                             radius: parent.radius
                             color: "transparent"
                             gradient: Gradient {
-                                GradientStop { position: 0.0; color: Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.06) }
+                                GradientStop { position: 0.0; color: Qt.rgba(225 / 255, 234 / 255, 248 / 255, 0.05) }
                                 GradientStop { position: 0.65; color: "transparent" }
                             }
                         }
@@ -832,7 +927,7 @@ PanelWindow {
                                 Text {
                                     width: parent.width
                                     text: dash.wCity
-                                    color: dash.theme.lavender
+                                    color: dash.theme.textSoft
                                     font.family: dash.theme.uiFont
                                     font.pixelSize: 13
                                     font.weight: Font.Medium
@@ -843,7 +938,7 @@ PanelWindow {
 
                                 Text {
                                     width: parent.width
-                                    text: (dash.wDesc.length > 0 ? dash.wDesc : "Por IP")
+                                    text: (dash.wDesc.length > 0 ? dash.wDesc : "Actualizando…")
                                         + " · " + dash.wHumidity + "%"
                                     color: dash.theme.muted
                                     font.family: dash.theme.uiFont
@@ -872,7 +967,11 @@ PanelWindow {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (!weatherProc.running) weatherProc.running = true
+                                    if (!weatherProc.running) {
+                                        dash.lastWeatherFetchMs = Date.now()
+                                        weatherProc.forceRefresh = true
+                                        weatherProc.running = true
+                                    }
                                 }
                             }
                         }
@@ -887,7 +986,7 @@ PanelWindow {
                         readonly property real cardW: (width - 24) / 3
                         readonly property color tempCol: dash.cpuTemp >= 85
                             ? dash.theme.red
-                            : (dash.cpuTemp >= 70 ? dash.theme.amber : dash.theme.teal)
+                            : (dash.cpuTemp >= 70 ? dash.theme.amber : "#9aa8bc")
 
                         LiquidMetricCard {
                             width: parent.cardW
@@ -897,7 +996,7 @@ PanelWindow {
                             valueText: dash.cpuPct + "%"
                             subText: "carga"
                             ratio: dash.cpuPct / 100.0
-                            accentColor: dash.cpuPct >= 88 ? dash.theme.red : dash.theme.blue
+                            accentColor: dash.cpuPct >= 88 ? dash.theme.red : "#dce4f0"
                         }
 
                         LiquidMetricCard {
@@ -908,7 +1007,7 @@ PanelWindow {
                             valueText: dash.ramPct + "%"
                             subText: dash.ramUsed + "G"
                             ratio: dash.ramPct / 100.0
-                            accentColor: dash.ramPct >= 90 ? dash.theme.red : dash.theme.lavender
+                            accentColor: dash.ramPct >= 90 ? dash.theme.red : "#b6c2d4"
                         }
 
                         LiquidMetricCard {
@@ -929,6 +1028,8 @@ PanelWindow {
                         height: 58
                         radius: dash.theme.radiusCard
                         color: dash.theme.cardBg
+                        border.width: 1
+                        border.color: dash.theme.borderSubtle
 
                         Row {
                             anchors.fill: parent
@@ -939,7 +1040,7 @@ PanelWindow {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: dash.netState === "wifi" ? "󰤨" : (dash.netState === "eth" ? "󰈀" : "󰤭")
-                                color: dash.netState === "off" ? dash.theme.red : dash.theme.teal
+                                color: dash.netState === "off" ? dash.theme.red : dash.theme.accent
                                 font.family: dash.theme.iconFont
                                 font.pixelSize: 18
                             }
@@ -976,7 +1077,7 @@ PanelWindow {
                                 Text {
                                     anchors.right: parent.right
                                     text: "↓ " + dash.formatSpeed(dash.rxKbps)
-                                    color: dash.theme.teal
+                                    color: dash.theme.text
                                     font.family: dash.theme.iconFont
                                     font.pixelSize: 10
                                     font.weight: Font.DemiBold
@@ -985,7 +1086,7 @@ PanelWindow {
                                 Text {
                                     anchors.right: parent.right
                                     text: "↑ " + dash.formatSpeed(dash.txKbps)
-                                    color: dash.theme.lavender
+                                    color: dash.theme.muted
                                     font.family: dash.theme.iconFont
                                     font.pixelSize: 10
                                 }
@@ -1003,6 +1104,8 @@ PanelWindow {
                     height: parent.height
                     radius: dash.theme.radiusCard
                     color: dash.theme.cardBg
+                    border.width: 1
+                    border.color: dash.theme.borderSubtle
 
                     Column {
                         anchors.centerIn: parent
@@ -1049,7 +1152,7 @@ PanelWindow {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: dash.dateEs
-                            color: dash.theme.teal
+                            color: dash.theme.muted
                             font.family: dash.theme.uiFont
                             font.pixelSize: 14
                             font.weight: Font.Medium
@@ -1058,7 +1161,7 @@ PanelWindow {
 
                         Item { width: 1; height: 22 }
 
-                        // Avatar circular 96x96 con anillo #89b4fa y glow sutil
+                        // Avatar circular 96x96 con anillo platino y glow sutil
                         Item {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: 112
@@ -1070,14 +1173,14 @@ PanelWindow {
                                 width: 118
                                 height: 118
                                 radius: 59
-                                color: Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.06)
+                                color: Qt.rgba(215 / 255, 225 / 255, 240 / 255, 0.045)
                             }
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: 108
                                 height: 108
                                 radius: 54
-                                color: Qt.rgba(180 / 255, 190 / 255, 254 / 255, 0.08)
+                                color: Qt.rgba(225 / 255, 234 / 255, 248 / 255, 0.065)
                             }
                             Rectangle {
                                 anchors.centerIn: parent
@@ -1085,8 +1188,8 @@ PanelWindow {
                                 height: 102
                                 radius: 51
                                 color: "transparent"
-                                border.width: 2
-                                border.color: Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.65)
+                                border.width: 1.5
+                                border.color: dash.theme.borderActive
                             }
 
                             // Monograma elegante (fallback cuando no hay ~/.face)
@@ -1098,8 +1201,8 @@ PanelWindow {
                                 visible: avatarImg.status !== Image.Ready
 
                                 gradient: Gradient {
-                                    GradientStop { position: 0.0; color: Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.30) }
-                                    GradientStop { position: 1.0; color: Qt.rgba(180 / 255, 190 / 255, 254 / 255, 0.12) }
+                                    GradientStop { position: 0.0; color: Qt.rgba(220 / 255, 228 / 255, 240 / 255, 0.22) }
+                                    GradientStop { position: 1.0; color: Qt.rgba(140 / 255, 152 / 255, 170 / 255, 0.08) }
                                 }
 
                                 Text {
@@ -1119,15 +1222,15 @@ PanelWindow {
                                 width: 96
                                 height: 96
                                 visible: false
-                                layer.enabled: true
+                                layer.enabled: dash.visible && dash.avatarUrl.length > 0
 
                                 Image {
                                     id: avatarImg
                                     anchors.fill: parent
                                     source: dash.avatarUrl
                                     fillMode: Image.PreserveAspectCrop
-                                    asynchronous: false
-                                    cache: false
+                                    asynchronous: true
+                                    cache: true
                                     smooth: true
                                     visible: dash.avatarUrl.length > 0
                                     opacity: status === Image.Ready ? 1.0 : 0.0
@@ -1142,7 +1245,7 @@ PanelWindow {
                                 radius: 48
                                 color: "#ffffff"
                                 visible: false
-                                layer.enabled: true
+                                layer.enabled: dash.visible && dash.avatarUrl.length > 0
                             }
 
                             MultiEffect {
@@ -1163,7 +1266,7 @@ PanelWindow {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: dash.currentUser
-                            color: dash.theme.lavender
+                            color: dash.theme.text
                             font.family: dash.theme.uiFont
                             font.pixelSize: 16
                             font.weight: Font.DemiBold
@@ -1283,14 +1386,14 @@ PanelWindow {
                             visible: false
                             layer.enabled: true
 
-                            // Fondo cósmico elegante cuando no hay carátula
+                            // Fondo obsidiana metálico elegante cuando no hay carátula
                             Rectangle {
                                 anchors.fill: parent
                                 gradient: Gradient {
                                     orientation: Gradient.Horizontal
-                                    GradientStop { position: 0.0; color: "#111626" }
-                                    GradientStop { position: 0.55; color: "#1a1f36" }
-                                    GradientStop { position: 1.0; color: "#0b0e18" }
+                                    GradientStop { position: 0.0; color: "#0b0e14" }
+                                    GradientStop { position: 0.55; color: "#141923" }
+                                    GradientStop { position: 1.0; color: "#080a0f" }
                                 }
                             }
 
@@ -1301,7 +1404,7 @@ PanelWindow {
                                 anchors.rightMargin: 22
                                 anchors.topMargin: 18
                                 text: "󰎆"
-                                color: Qt.rgba(180 / 255, 190 / 255, 254 / 255, 0.16)
+                                color: Qt.rgba(215 / 255, 225 / 255, 240 / 255, 0.12)
                                 font.family: dash.theme.iconFont
                                 font.pixelSize: 88
                                 visible: artImg.status !== Image.Ready
@@ -1311,14 +1414,24 @@ PanelWindow {
                             Image {
                                 id: artImg
                                 anchors.fill: parent
-                                source: dash.mediaArt
+                                source: dash.mediaArtSource
                                 fillMode: Image.PreserveAspectCrop
-                                asynchronous: false
-                                cache: false
+                                asynchronous: true
+                                cache: true
                                 smooth: true
                                 visible: dash.mediaArt.length > 0
                                 opacity: status === Image.Ready ? 1.0 : 0.0
                                 Behavior on opacity { NumberAnimation { duration: 220 } }
+                                onStatusChanged: {
+                                    if (status === Image.Ready) {
+                                        artRetryTimer.stop()
+                                        dash.artRetryCount = 0
+                                    } else if (status === Image.Error) {
+                                        if (dash.mediaArt.length > 0 && dash.mediaArtSource === dash.mediaArt) {
+                                            dash.scheduleArtRetry()
+                                        }
+                                    }
+                                }
                             }
 
                             // Degradado oscuro cinematográfico (0.44 -> 0.92) para lectura limpia
@@ -1348,6 +1461,15 @@ PanelWindow {
                             maskSource: mediaMask
                             maskThresholdMin: 0.5
                             maskSpreadAtMin: 1.0
+                        }
+
+                        // Borde platino 1px sobre tarjeta multimedia
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: dash.theme.radiusCard
+                            color: "transparent"
+                            border.width: 1
+                            border.color: dash.theme.borderSubtle
                         }
 
                         // Velo oscuro adicional cuando el modo letras está activo
@@ -1556,7 +1678,7 @@ PanelWindow {
                                 Text {
                                     width: parent.width
                                     text: dash.mediaArtist.length > 0 ? dash.mediaArtist : "Inicia música o video para controlar"
-                                    color: dash.mediaArtist.length > 0 ? dash.theme.lavender : dash.theme.muted
+                                    color: dash.mediaArtist.length > 0 ? dash.theme.textSoft : dash.theme.muted
                                     font.family: dash.theme.uiFont
                                     font.pixelSize: 12
                                     font.weight: Font.Normal
@@ -1620,12 +1742,14 @@ PanelWindow {
                         }
                     }
 
-                    // --- Tarjeta minimalista de notificaciones (swaync) ---
+                    // --- Tarjeta minimalista de notificaciones (Quickshell nativo) ---
                     Rectangle {
                         width: parent.width
                         height: parent.height - 242 - 14
                         radius: dash.theme.radiusCard
                         color: dash.theme.cardBg
+                        border.width: 1
+                        border.color: dash.theme.borderSubtle
 
                         Column {
                             anchors.fill: parent
@@ -1685,7 +1809,7 @@ PanelWindow {
                                 text: dash.notifDnd
                                     ? "Modo No Molestar activo"
                                     : (dash.notifCount > 0
-                                        ? dash.notifCount + " pendiente(s) en SwayNC"
+                                        ? dash.notifCount + " pendiente(s)"
                                         : "Todo al día")
                                 color: dash.notifDnd ? dash.theme.red : dash.theme.muted
                                 font.family: dash.theme.uiFont
@@ -1724,14 +1848,11 @@ PanelWindow {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            dash.runDetached(["swaync-client", "-d"])
-                                            notifRefreshTimer.restart()
-                                        }
+                                        onClicked: dash.toggleDnd()
                                     }
                                 }
 
-                                // Abrir panel SwayNC
+                                // Abrir centro de notificaciones nativo
                                 Rectangle {
                                     width: parent.pillW
                                     height: 32
@@ -1758,7 +1879,7 @@ PanelWindow {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             dash.open = false
-                                            dash.runDetached(["swaync-client", "-t", "-sw"])
+                                            dash.toggleNotifications()
                                         }
                                     }
                                 }
@@ -1788,47 +1909,47 @@ PanelWindow {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            dash.runDetached(["swaync-client", "-C"])
-                                            notifRefreshTimer.restart()
-                                        }
+                                        onClicked: dash.clearNotifications()
                                     }
                                 }
                             }
                         }
                     }
-
-                    Timer {
-                        id: notifRefreshTimer
-                        interval: 250
-                        repeat: false
-                        onTriggered: {
-                            if (!notifCountProc.running) notifCountProc.running = true
-                            if (!notifDndProc.running) notifDndProc.running = true
-                        }
-                    }
                 }
+                        }
                     }
 
                     // --- Página 2: Enfoque ---
-                    FocusPage {
-                        id: focusPage
+                    Item {
                         width: carouselViewport.width
                         height: carouselViewport.height
-                        theme: dash.theme
-                        configDir: dash.configDir
-                        onEscapeFromInput: panelItem.forceActiveFocus()
+
+                        FocusPage {
+                            id: focusPage
+                            width: carouselViewport.width
+                            height: carouselViewport.height
+                            visible: dash.currentPage === 1 || pageSlideAnim.running
+                            theme: dash.theme
+                            configDir: dash.configDir
+                            onEscapeFromInput: panelItem.forceActiveFocus()
+                        }
                     }
 
                     // --- Página 3: Sistema ---
-                    SystemPage {
-                        id: systemPage
+                    Item {
                         width: carouselViewport.width
                         height: carouselViewport.height
-                        theme: dash.theme
-                        configDir: dash.configDir
-                        pageActive: dash.open && dash.currentPage === 2
-                        onEscapeFromInput: panelItem.forceActiveFocus()
+
+                        SystemPage {
+                            id: systemPage
+                            width: carouselViewport.width
+                            height: carouselViewport.height
+                            visible: dash.currentPage === 2 || pageSlideAnim.running
+                            theme: dash.theme
+                            configDir: dash.configDir
+                            pageActive: dash.open && dash.currentPage === 2
+                            onEscapeFromInput: panelItem.forceActiveFocus()
+                        }
                     }
                 }
             }

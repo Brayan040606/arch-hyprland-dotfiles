@@ -33,6 +33,7 @@ PanelWindow {
     property bool wifiOn: true
     property bool btOn: false
     property bool dndOn: false
+    signal toggleDnd()
     property bool recording: false
     property bool hasRecorder: false
     property int volPct: 50
@@ -100,33 +101,39 @@ PanelWindow {
         if (cc.open) {
             closeAnim.stop()
             cc.ensureInitialPos()
-            cc.refresh()
             panelCard.forceActiveFocus()
             openAnim.restart()
+            openRefreshTimer.restart()
         } else {
+            openRefreshTimer.stop()
             openAnim.stop()
             closeAnim.restart()
+        }
+    }
+
+    Timer {
+        id: openRefreshTimer
+        interval: 16
+        repeat: false
+        onTriggered: {
+            if (cc.open) cc.refresh()
         }
     }
 
     onWidthChanged: if (cc.open) cc.ensureInitialPos()
     onHeightChanged: if (cc.open) cc.ensureInitialPos()
 
-    Component.onCompleted: {
-        cc.refresh()
-    }
-
-    // --- Animaciones suaves entrada / salida (180ms OutCubic) ----------------
+    // --- Animaciones suaves entrada / salida (135ms/120ms OutCubic) ----------
     ParallelAnimation {
         id: openAnim
-        NumberAnimation { target: panelCard; property: "opacity"; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
-        NumberAnimation { target: panelCard; property: "scale"; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
+        NumberAnimation { target: panelCard; property: "opacity"; to: 1.0; duration: 135; easing.type: Easing.OutCubic }
+        NumberAnimation { target: panelCard; property: "scale"; to: 1.0; duration: 135; easing.type: Easing.OutCubic }
     }
 
     ParallelAnimation {
         id: closeAnim
-        NumberAnimation { target: panelCard; property: "opacity"; to: 0.0; duration: 180; easing.type: Easing.OutCubic }
-        NumberAnimation { target: panelCard; property: "scale"; to: 0.96; duration: 180; easing.type: Easing.OutCubic }
+        NumberAnimation { target: panelCard; property: "opacity"; to: 0.0; duration: 120; easing.type: Easing.OutCubic }
+        NumberAnimation { target: panelCard; property: "scale"; to: 0.975; duration: 120; easing.type: Easing.OutCubic }
     }
 
     // --- Procesos ------------------------------------------------------------
@@ -189,7 +196,6 @@ PanelWindow {
                     const s = JSON.parse(this.text.trim())
                     cc.wifiOn = !!s.wifi
                     cc.btOn = !!s.bt
-                    cc.dndOn = !!s.dnd
                     cc.recording = !!s.recording
                     cc.hasRecorder = !!s.hasRecorder
                     if (!cc.draggingVol) {
@@ -234,12 +240,17 @@ PanelWindow {
         signal clicked()
 
         height: 60
-        radius: 18
+        radius: cc.theme.radiusCard
         color: qt.active
-            ? Qt.rgba(qt.accentColor.r, qt.accentColor.g, qt.accentColor.b, qtArea.containsMouse ? 0.28 : 0.20)
+            ? Qt.rgba(qt.accentColor.r, qt.accentColor.g, qt.accentColor.b, qtArea.containsMouse ? 0.22 : 0.15)
             : (qtArea.containsMouse ? cc.theme.cardHover : cc.theme.cardBg)
+        border.width: 1
+        border.color: qt.active
+            ? Qt.rgba(qt.accentColor.r, qt.accentColor.g, qt.accentColor.b, 0.36)
+            : (qtArea.containsMouse ? cc.theme.borderHover : cc.theme.borderSubtle)
 
         Behavior on color { ColorAnimation { duration: 150 } }
+        Behavior on border.color { ColorAnimation { duration: 150 } }
 
         Row {
             anchors.fill: parent
@@ -254,14 +265,14 @@ PanelWindow {
                 radius: 17
                 color: qt.active
                     ? qt.accentColor
-                    : Qt.rgba(255 / 255, 255 / 255, 255 / 255, 0.09)
+                    : Qt.rgba(215 / 255, 225 / 255, 240 / 255, 0.08)
 
                 Behavior on color { ColorAnimation { duration: 150 } }
 
                 Text {
                     anchors.centerIn: parent
                     text: qt.icon
-                    color: qt.active ? "#000000" : cc.theme.text
+                    color: qt.active ? cc.theme.accentText : cc.theme.text
                     font.family: cc.theme.iconFont
                     font.pixelSize: 16
                 }
@@ -449,12 +460,12 @@ PanelWindow {
         y: cc.posY
         width: 348
         height: contentCol.implicitHeight + 34
-        radius: 26
+        radius: cc.theme.radiusOuter
         color: cc.theme.panelBg
         border.width: 1
-        border.color: cc.theme.rimLight
+        border.color: cc.theme.borderHover
         opacity: 0.0
-        scale: 0.96
+        scale: 0.975
         transformOrigin: Item.Center
         focus: true
 
@@ -463,7 +474,7 @@ PanelWindow {
         // Reflejo especular sutil en el borde superior
         Rectangle {
             anchors.fill: parent
-            radius: 26
+            radius: cc.theme.radiusOuter
             color: "transparent"
             gradient: Gradient {
                 GradientStop { position: 0.0; color: cc.theme.sheenTop }
@@ -581,7 +592,7 @@ PanelWindow {
                     title: "Wi-Fi"
                     subtitle: cc.wifiOn ? "Activo" : "Apagado"
                     active: cc.wifiOn
-                    accentColor: cc.theme.teal
+                    accentColor: cc.theme.accent
                     onClicked: {
                         cc.wifiOn = !cc.wifiOn
                         cc.runCmd(["nmcli", "radio", "wifi", cc.wifiOn ? "on" : "off"])
@@ -595,7 +606,7 @@ PanelWindow {
                     title: "Bluetooth"
                     subtitle: cc.btOn ? "Activo" : "Apagado"
                     active: cc.btOn
-                    accentColor: cc.theme.blue
+                    accentColor: cc.theme.accent
                     onClicked: {
                         cc.btOn = !cc.btOn
                         cc.runCmd(["bluetoothctl", "power", cc.btOn ? "on" : "off"])
@@ -610,11 +621,7 @@ PanelWindow {
                     subtitle: cc.dndOn ? "Silenciado" : "Normal"
                     active: cc.dndOn
                     accentColor: cc.theme.red
-                    onClicked: {
-                        cc.dndOn = !cc.dndOn
-                        cc.runCmd(["swaync-client", "-d"])
-                        quickRefresh.restart()
-                    }
+                    onClicked: cc.toggleDnd()
                 }
 
                 QuickTile {
@@ -649,8 +656,10 @@ PanelWindow {
             Rectangle {
                 width: parent.width
                 height: sliderCol.implicitHeight + 26
-                radius: 18
+                radius: cc.theme.radiusCard
                 color: cc.theme.cardBg
+                border.width: 1
+                border.color: cc.theme.borderSubtle
 
                 Column {
                     id: sliderCol
@@ -664,7 +673,7 @@ PanelWindow {
                         icon: cc.muted ? "󰝟" : (cc.volPct < 35 ? "󰕿" : (cc.volPct < 70 ? "󰖀" : "󰕾"))
                         label: "Volumen"
                         value: cc.volPct
-                        accentColor: cc.theme.blue
+                        accentColor: cc.theme.accent
                         iconAlert: cc.muted
                         onDragStateChanged: dragging => cc.draggingVol = dragging
                         onValueEdited: val => cc.setVolume(val)
@@ -680,7 +689,7 @@ PanelWindow {
                         icon: cc.brightPct < 35 ? "󰃞" : (cc.brightPct < 70 ? "󰃟" : "󰃠")
                         label: "Brillo"
                         value: cc.brightPct
-                        accentColor: cc.theme.amber
+                        accentColor: "#c4cede"
                         onDragStateChanged: dragging => cc.draggingBright = dragging
                         onValueEdited: val => cc.setBrightness(val)
                         onIconClicked: {}
@@ -692,8 +701,10 @@ PanelWindow {
             Rectangle {
                 width: parent.width
                 height: 74
-                radius: 18
+                radius: cc.theme.radiusCard
                 color: cc.theme.cardBg
+                border.width: 1
+                border.color: cc.theme.borderSubtle
 
                 Row {
                     anchors.fill: parent
@@ -707,16 +718,18 @@ PanelWindow {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: 12
-                            color: Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.14)
+                            radius: 10
+                            color: Qt.rgba(215 / 255, 225 / 255, 240 / 255, 0.07)
+                            border.width: 1
+                            border.color: cc.theme.borderSubtle
                             visible: miniArt.status !== Image.Ready
 
                             Text {
                                 anchors.centerIn: parent
                                 text: "󰎆"
-                                color: cc.theme.lavender
+                                color: cc.theme.muted
                                 font.family: cc.theme.iconFont
-                                font.pixelSize: 21
+                                font.pixelSize: 20
                             }
                         }
 
@@ -724,15 +737,15 @@ PanelWindow {
                             id: miniArtSrc
                             anchors.fill: parent
                             visible: false
-                            layer.enabled: true
+                            layer.enabled: cc.visible && cc.mediaArt.length > 0
 
                             Image {
                                 id: miniArt
                                 anchors.fill: parent
                                 source: cc.mediaArt
                                 fillMode: Image.PreserveAspectCrop
-                                asynchronous: false
-                                cache: false
+                                asynchronous: true
+                                cache: true
                                 visible: cc.mediaArt.length > 0
                                 opacity: status === Image.Ready ? 1.0 : 0.0
                             }
@@ -744,7 +757,7 @@ PanelWindow {
                             radius: 12
                             color: "#ffffff"
                             visible: false
-                            layer.enabled: true
+                            layer.enabled: cc.visible && cc.mediaArt.length > 0
                         }
 
                         MultiEffect {
@@ -776,7 +789,7 @@ PanelWindow {
                         Text {
                             width: parent.width
                             text: cc.mediaArtist.length > 0 ? cc.mediaArtist : (cc.mediaStatus === "Playing" ? "Reproduciendo" : "En espera")
-                            color: cc.mediaArtist.length > 0 ? cc.theme.lavender : cc.theme.muted
+                            color: cc.theme.muted
                             font.family: cc.theme.uiFont
                             font.pixelSize: 11
                             font.weight: Font.Normal

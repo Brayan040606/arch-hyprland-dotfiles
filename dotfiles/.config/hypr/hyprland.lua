@@ -26,7 +26,7 @@ hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 hl.env("GDK_BACKEND", "wayland,x11,*")
 hl.env("SDL_VIDEODRIVER", "wayland")
 hl.env("CLUTTER_BACKEND", "wayland")
--- hl.env("AQ_DRM_DEVICES", "/dev/dri/by-path/pci-0000:00:02.0-card:/dev/dri/by-path/pci-0000:01:00.0-card")
+-- -- -- hl.env("AQ_DRM_DEVICES", "/dev/dri/by-path/pci-0000:00:02.0-card:/dev/dri/by-path/pci-0000:01:00.0-card")
 
 -- ============================ MÓDULO OPCIONAL NVIDIA =========================
 -- Carga ~/.config/hypr/nvidia.lua solo si existe (generado en equipos NVIDIA
@@ -49,51 +49,55 @@ local lockscreen = "hyprlock"
 -- ============================ AUTOSTART ======================================
 -- Se ejecuta una sola vez al iniciar Hyprland (no se duplica en hyprctl reload).
 hl.on("hyprland.start", function()
-    hl.exec_cmd("waybar")
-    hl.exec_cmd("swaync")
-    hl.exec_cmd("nm-applet --indicator")
-    hl.exec_cmd("/usr/lib/hyprpolkitagent")
-    hl.exec_cmd(
-        'if command -v mpvpaper >/dev/null 2>&1 && [ -x "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/wallpaper-start.sh" ]; then '
-            .. '"${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/wallpaper-start.sh"; '
-            .. 'elif [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprpaper.conf" ]; then '
-            .. "hyprpaper; fi"
-    )
+    -- Reemplazados por módulos nativos de Quickshell (descomenta para revertir en 1 línea):
+    -- hl.exec_cmd("waybar")
+    -- hl.exec_cmd("swaync")
+    -- hl.exec_cmd("nm-applet --indicator")
+    -- hl.exec_cmd("systemctl --user start hyprpolkitagent.service || /usr/lib/hyprpolkitagent/hyprpolkitagent")
+    -- Reemplazado por Wallpaper.qml (shader GLSL nativo en Quickshell).
+    -- Descomenta este bloque para revertir en 1 paso a mpvpaper/hyprpaper:
+    -- hl.exec_cmd(
+    --     'if command -v mpvpaper >/dev/null 2>&1 && [ -x "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/wallpaper-start.sh" ]; then '
+    --         .. '"${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/wallpaper-start.sh"; '
+    --         .. 'elif [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprpaper.conf" ]; then '
+    --         .. "hyprpaper; fi"
+    -- )
     hl.exec_cmd('[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hypridle.conf" ] && hypridle')
-    hl.exec_cmd("command -v qs >/dev/null 2>&1 && qs -n -d")
+    hl.exec_cmd("command -v qs >/dev/null 2>&1 && __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json qs -n -d")
 end)
 
 -- ============================ APARIENCIA Y LAYOUT ============================
 hl.config({
     general = {
         gaps_in = 5,
-        gaps_out = 10,
-        border_size = 2,
+        gaps_out = 12,
+        border_size = 1,
         col = {
-            active_border = { colors = { "rgba(89b4faee)", "rgba(b4befeee)" }, angle = 45 },
-            inactive_border = "rgba(45475aaa)",
+            active_border = { colors = { "rgba(eef3fbcc)", "rgba(8c98aa66)", "rgba(dce4f0aa)" }, angle = 38 },
+            inactive_border = "rgba(d7e1f01c)",
         },
         resize_on_border = true,
         allow_tearing = false,
         layout = "dwindle",
     },
     decoration = {
-        rounding = 10,
+        rounding = 14,
         rounding_power = 2,
         active_opacity = 1.0,
-        inactive_opacity = 0.96,
+        inactive_opacity = 0.97,
         shadow = {
             enabled = true,
-            range = 12,
+            range = 16,
             render_power = 3,
-            color = 0x9911111b,
+            color = 0xa605070b,
         },
         blur = {
             enabled = true,
             size = 5,
             passes = 2,
             new_optimizations = true,
-            vibrancy = 0.1696,
+            xray = true,
+            vibrancy = 0.14,
         },
     },
     animations = {
@@ -112,19 +116,21 @@ hl.config({
 })
 
 -- ============================ ANIMACIONES ====================================
-hl.curve("easeOutQuint", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })
-hl.curve("almostLinear", { type = "bezier", points = { { 0.5, 0.5 }, { 0.75, 1 } } })
-hl.curve("quick", { type = "bezier", points = { { 0.15, 0 }, { 0.1, 1 } } })
-hl.curve("smooth", { type = "spring", mass = 1, stiffness = 240, damping = 24 })
+hl.curve("obsidianOut", { type = "bezier", points = { { 0.12, 1 }, { 0.24, 1 } } })
+hl.curve("obsidianGlide", { type = "bezier", points = { { 0.18, 1 }, { 0.30, 1 } } })
+hl.curve("obsidianQuick", { type = "bezier", points = { { 0.20, 0 }, { 0.15, 1 } } })
 
-hl.animation({ leaf = "global", enabled = true, speed = 8, bezier = "default" })
-hl.animation({ leaf = "border", enabled = true, speed = 4, bezier = "easeOutQuint" })
-hl.animation({ leaf = "windows", enabled = true, speed = 4.5, spring = "smooth" })
-hl.animation({ leaf = "windowsIn", enabled = true, speed = 4, spring = "smooth", style = "popin 88%" })
-hl.animation({ leaf = "windowsOut", enabled = true, speed = 2, bezier = "quick", style = "popin 88%" })
-hl.animation({ leaf = "fade", enabled = true, speed = 3, bezier = "quick" })
-hl.animation({ leaf = "layers", enabled = true, speed = 3.5, bezier = "easeOutQuint", style = "fade" })
-hl.animation({ leaf = "workspaces", enabled = true, speed = 2.5, bezier = "almostLinear", style = "slide" })
+hl.animation({ leaf = "global", enabled = true, speed = 3.8, bezier = "obsidianOut" })
+hl.animation({ leaf = "border", enabled = true, speed = 2.4, bezier = "obsidianOut" })
+hl.animation({ leaf = "windows", enabled = true, speed = 2.0, bezier = "obsidianOut" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 1.8, bezier = "obsidianOut", style = "popin 94%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.4, bezier = "obsidianQuick", style = "popin 95%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 1.9, bezier = "obsidianOut" })
+hl.animation({ leaf = "fade", enabled = true, speed = 1.6, bezier = "obsidianQuick" })
+hl.animation({ leaf = "layers", enabled = true, speed = 1.5, bezier = "obsidianOut", style = "fade" })
+hl.animation({ leaf = "layersIn", enabled = true, speed = 1.5, bezier = "obsidianOut", style = "fade" })
+hl.animation({ leaf = "layersOut", enabled = true, speed = 1.2, bezier = "obsidianQuick", style = "fade" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 2.2, bezier = "obsidianGlide", style = "slide" })
 
 -- ============================ ENTRADA Y TOUCHPAD =============================
 hl.config({
@@ -166,7 +172,8 @@ hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }), { de
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Alternar orientación dwindle" })
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(lockscreen), { description = "Bloquear pantalla" })
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd('${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/wallpaper-toggle.sh'), { description = "Pausar o reanudar fondo animado" })
-hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("swaync-client -t -sw"), { description = "Panel de notificaciones" })
+-- Reemplazado por Notifications.qml nativo (para revertir con swaync: hl.dsp.exec_cmd("swaync-client -t -sw"))
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs ipc call notifications toggle"), { description = "Panel de notificaciones (Quickshell)" })
 local screenshot_area = 'grim -g "$(slurp)" - | wl-copy'
 hl.bind("Print", hl.dsp.exec_cmd(screenshot_area), { description = "Captura de región al portapapeles" })
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(screenshot_area), { description = "Captura de región al portapapeles" })
@@ -226,6 +233,12 @@ hl.window_rule({
     no_focus = true,
 })
 
+hl.window_rule({
+    name = "float-qs-nmtui",
+    match = { class = "^qs-nmtui$" },
+    float = true,
+})
+
 -- ============================ REGLAS DE CAPA =================================
 hl.layer_rule({
     name = "blur-rofi",
@@ -237,6 +250,13 @@ hl.layer_rule({
 hl.layer_rule({
     name = "blur-waybar",
     match = { namespace = "waybar" },
+    blur = true,
+    ignore_alpha = 0.2,
+})
+
+hl.layer_rule({
+    name = "blur-qs-bar",
+    match = { namespace = "qs-bar" },
     blur = true,
     ignore_alpha = 0.2,
 })
@@ -258,6 +278,20 @@ hl.layer_rule({
 hl.layer_rule({
     name = "blur-qs-aichat",
     match = { namespace = "qs-aichat" },
+    blur = true,
+    ignore_alpha = 0.2,
+})
+
+hl.layer_rule({
+    name = "blur-qs-notifications",
+    match = { namespace = "qs-notifications" },
+    blur = true,
+    ignore_alpha = 0.2,
+})
+
+hl.layer_rule({
+    name = "blur-qs-polkit",
+    match = { namespace = "qs-polkit" },
     blur = true,
     ignore_alpha = 0.2,
 })

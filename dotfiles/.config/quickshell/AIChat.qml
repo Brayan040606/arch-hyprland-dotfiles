@@ -33,11 +33,10 @@ PanelWindow {
         const base = (xdg && xdg.length > 0) ? xdg : "/tmp"
         return base + "/qs-aichat"
     }
+    readonly property string backendBin: Quickshell.env("HOME") + "/.local/bin/qs-backend"
     readonly property string historyPath: dataDir + "/ai_history.json"
     readonly property string reqTempPath: runtimeDir + "/req.json"
     readonly property string cfgTempPath: runtimeDir + "/cfg.json"
-    readonly property string chatScript: configDir + "/scripts/ai-chat.py"
-    readonly property string hwScript: configDir + "/scripts/ollama-hw.py"
     readonly property int maxHistorySent: 16
     readonly property int maxStoredMessages: 60
     readonly property int maxDisplayChars: 8000
@@ -60,6 +59,8 @@ PanelWindow {
     property bool historyReady: false
     property bool runtimeReady: false
     property bool configLoaded: false
+    property string pendingReqPayload: ""
+    property string pendingCfgPayload: ""
     property int requestSeq: 0
     property int activeReqId: 0
 
@@ -233,8 +234,12 @@ PanelWindow {
     }
 
     function writeConfigPayload(payloadObj): void {
-        if (!ai.runtimeReady) return
         const payload = JSON.stringify(payloadObj) + "\n"
+        if (!ai.runtimeReady) {
+            ai.pendingCfgPayload = payload
+            return
+        }
+        cfgTempFile.path = ai.cfgTempPath
         cfgTempFile.setText(payload)
     }
 
@@ -319,6 +324,11 @@ PanelWindow {
         chatProc.reqId = ai.activeReqId
         ai.loading = true
         loadingWatchdog.restart()
+        if (!ai.runtimeReady) {
+            ai.pendingReqPayload = reqPayload
+            return
+        }
+        reqTempFile.path = ai.reqTempPath
         reqTempFile.setText(reqPayload)
     }
 
@@ -331,8 +341,8 @@ PanelWindow {
     }
 
     function semaphoreColor(status) {
-        if (status === "green") return "#a6e3a1"
-        if (status === "orange") return "#fab387"
+        if (status === "green") return ai.theme.teal
+        if (status === "orange") return ai.theme.amber
         return ai.theme.red
     }
 
@@ -345,7 +355,6 @@ PanelWindow {
                 ai.loading = false
             }
             ai.ensureInitialPos()
-            ai.refreshHardware()
             if (ai.settingsView) {
                 panelCard.forceActiveFocus()
             } else {
@@ -353,7 +362,11 @@ PanelWindow {
                 scrollBottomTimer.restart()
             }
             openAnim.restart()
+            // Difiere el sondeo de hardware/Ollama hasta después de la animación de entrada
+            openHwTimer.interval = ai.settingsView ? 16 : 160
+            openHwTimer.restart()
         } else {
+            openHwTimer.stop()
             ai.dropdownOpen = false
             ai.clearInputFocus()
             openAnim.stop()
@@ -361,20 +374,29 @@ PanelWindow {
         }
     }
 
+    Timer {
+        id: openHwTimer
+        interval: 160
+        repeat: false
+        onTriggered: {
+            if (ai.open) ai.refreshHardware()
+        }
+    }
+
     onWidthChanged: if (ai.open) ai.ensureInitialPos()
     onHeightChanged: if (ai.open) ai.ensureInitialPos()
 
-    // --- Animaciones suaves (180ms OutCubic) ----------------------------------
+    // --- Animaciones suaves (135ms/120ms OutCubic) ----------------------------
     ParallelAnimation {
         id: openAnim
-        NumberAnimation { target: panelCard; property: "opacity"; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
-        NumberAnimation { target: panelCard; property: "scale"; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
+        NumberAnimation { target: panelCard; property: "opacity"; to: 1.0; duration: 135; easing.type: Easing.OutCubic }
+        NumberAnimation { target: panelCard; property: "scale"; to: 1.0; duration: 135; easing.type: Easing.OutCubic }
     }
 
     ParallelAnimation {
         id: closeAnim
-        NumberAnimation { target: panelCard; property: "opacity"; to: 0.0; duration: 180; easing.type: Easing.OutCubic }
-        NumberAnimation { target: panelCard; property: "scale"; to: 0.96; duration: 180; easing.type: Easing.OutCubic }
+        NumberAnimation { target: panelCard; property: "opacity"; to: 0.0; duration: 120; easing.type: Easing.OutCubic }
+        NumberAnimation { target: panelCard; property: "scale"; to: 0.975; duration: 120; easing.type: Easing.OutCubic }
     }
 
     // --- Inicialización de historial y directorio runtime 0700 ---------------
@@ -383,13 +405,25 @@ PanelWindow {
         running: true
         command: [
             "bash", "-c",
-            "mkdir -p \"$1\" && { [ -f \"$2\" ] || printf '[]\\n' > \"$2\"; } && mkdir -m 700 -p \"$3\" && chmod 700 \"$3\" && touch \"$4\" \"$5\" && chmod 600 \"$4\" \"$5\"",
+            "mkdir -p \"$1\" && { [ -f \"$2\" ] || printf '[]\\n' > \"$2\"; } && mkdir -m 700 -p \"$3\" && chmod 700 \"$3\" && rm -f \"$4\" \"$5\"",
             "_", ai.dataDir, ai.historyPath, ai.runtimeDir, ai.reqTempPath, ai.cfgTempPath
         ]
         onExited: {
             ai.historyReady = true
             ai.runtimeReady = true
             historyFile.reload()
+            if (ai.pendingCfgPayload.length > 0) {
+                const p = ai.pendingCfgPayload
+                ai.pendingCfgPayload = ""
+                cfgTempFile.path = ai.cfgTempPath
+                cfgTempFile.setText(p)
+            }
+            if (ai.pendingReqPayload.length > 0 && ai.loading && !chatProc.cancelled) {
+                const r = ai.pendingReqPayload
+                ai.pendingReqPayload = ""
+                reqTempFile.path = ai.reqTempPath
+                reqTempFile.setText(r)
+            }
         }
     }
 
@@ -416,6 +450,7 @@ PanelWindow {
                                 model: String(m.model || "")
                             }))
                         ai.messages = safe
+                        if (ai.open) scrollBottomTimer.restart()
                     }
                 } catch (e) {
                     ai.messages = []
@@ -427,7 +462,8 @@ PanelWindow {
     // Archivos temporales 0600 en XDG_RUNTIME_DIR/qs-aichat (sin pipe por stdin)
     FileView {
         id: reqTempFile
-        path: ai.runtimeReady ? ai.reqTempPath : ""
+        path: ""
+        watchChanges: false
         atomicWrites: true
         blockLoading: false
         onSaved: {
@@ -435,26 +471,19 @@ PanelWindow {
                 ai.cleanupTemp(ai.reqTempPath)
                 return
             }
-            chatProc.command = [
-                "bash", "-c",
-                "chmod 600 \"$1\" 2>/dev/null; exec python3 \"$2\" \"$1\"",
-                "_", ai.reqTempPath, ai.chatScript
-            ]
+            chatProc.command = [ai.backendBin, "ai-chat", ai.reqTempPath]
             chatProc.running = true
         }
     }
 
     FileView {
         id: cfgTempFile
-        path: ai.runtimeReady ? ai.cfgTempPath : ""
+        path: ""
+        watchChanges: false
         atomicWrites: true
         blockLoading: false
         onSaved: {
-            saveCfgProc.command = [
-                "bash", "-c",
-                "chmod 600 \"$1\" 2>/dev/null; exec python3 \"$2\" --save-config \"$1\"",
-                "_", ai.cfgTempPath, ai.chatScript
-            ]
+            saveCfgProc.command = [ai.backendBin, "ai-chat", "--save-config", ai.cfgTempPath]
             saveCfgProc.running = true
         }
     }
@@ -463,7 +492,7 @@ PanelWindow {
     Process {
         id: loadCfgProc
         running: true
-        command: ["python3", ai.chatScript, "--load-config"]
+        command: [ai.backendBin, "ai-chat", "--load-config"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -580,7 +609,7 @@ PanelWindow {
     // --- Hardware & estado de Ollama -----------------------------------------
     Process {
         id: hwProc
-        command: ["python3", ai.hwScript]
+        command: [ai.backendBin, "ollama-hw"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -669,12 +698,12 @@ PanelWindow {
         y: ai.posY
         width: 440
         height: 540
-        radius: 26
+        radius: ai.theme.radiusOuter
         color: ai.theme.panelBg
         border.width: 1
-        border.color: ai.theme.rimLight
+        border.color: ai.theme.borderHover
         opacity: 0.0
-        scale: 0.96
+        scale: 0.975
         transformOrigin: Item.Center
         focus: true
 
@@ -692,7 +721,7 @@ PanelWindow {
         // Reflejo especular sutil superior
         Rectangle {
             anchors.fill: parent
-            radius: 26
+            radius: ai.theme.radiusOuter
             color: "transparent"
             gradient: Gradient {
                 GradientStop { position: 0.0; color: ai.theme.sheenTop }
@@ -765,12 +794,15 @@ PanelWindow {
                 height: 34
                 radius: 17
                 color: ai.dropdownOpen
-                    ? Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.20)
+                    ? Qt.rgba(220 / 255, 228 / 255, 240 / 255, 0.14)
                     : (mpArea.containsMouse ? ai.theme.cardHover : ai.theme.cardBg)
                 border.width: 1
                 border.color: ai.dropdownOpen
-                    ? Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.55)
-                    : Qt.rgba(255 / 255, 255 / 255, 255 / 255, 0.08)
+                    ? ai.theme.borderActive
+                    : (mpArea.containsMouse ? ai.theme.borderHover : ai.theme.borderSubtle)
+
+                Behavior on color { ColorAnimation { duration: 150 } }
+                Behavior on border.color { ColorAnimation { duration: 150 } }
 
                 Row {
                     id: modelPillRow
@@ -784,7 +816,7 @@ PanelWindow {
                         width: 7
                         height: 7
                         radius: 4
-                        color: ai.activeProviderReady ? "#a6e3a1" : ai.theme.amber
+                        color: ai.activeProviderReady ? ai.theme.teal : ai.theme.amber
                     }
 
                     Text {
@@ -801,7 +833,7 @@ PanelWindow {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: ai.activeModelObj.providerLabel
-                        color: ai.theme.lavender
+                        color: ai.theme.muted
                         font.family: ai.theme.uiFont
                         font.pixelSize: 10
                         font.weight: Font.Medium
@@ -946,7 +978,7 @@ PanelWindow {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "󰚩"
-                    color: Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.55)
+                    color: Qt.rgba(215 / 255, 225 / 255, 240 / 255, 0.42)
                     font.family: ai.theme.iconFont
                     font.pixelSize: 38
                 }
@@ -982,6 +1014,7 @@ PanelWindow {
                 anchors.bottomMargin: 10
                 clip: true
                 spacing: 10
+                cacheBuffer: 640
                 model: ai.messages
                 boundsBehavior: Flickable.StopAtBounds
 
@@ -1009,18 +1042,18 @@ PanelWindow {
                             ? Math.min(msgList.width * 0.80, Math.max(54, measureTxt.implicitWidth + 24))
                             : Math.min(msgList.width * 0.86, Math.max(150, Math.max(aiHeaderRow.implicitWidth, measureTxt.implicitWidth) + 24))
                         height: bubbleCol.implicitHeight + 18
-                        radius: 16
+                        radius: ai.theme.radiusCard
                         anchors.right: msgItem.isUser ? parent.right : undefined
                         anchors.left: msgItem.isUser ? undefined : parent.left
                         color: msgItem.isUser
-                            ? ai.theme.blue
+                            ? ai.theme.accent
                             : (msgItem.isError
-                                ? Qt.rgba(243 / 255, 139 / 255, 168 / 255, 0.16)
+                                ? Qt.rgba(224 / 255, 108 / 255, 117 / 255, 0.14)
                                 : ai.theme.cardBg)
                         border.width: msgItem.isUser ? 0 : 1
                         border.color: msgItem.isError
-                            ? Qt.rgba(243 / 255, 139 / 255, 168 / 255, 0.45)
-                            : Qt.rgba(255 / 255, 255 / 255, 255 / 255, 0.06)
+                            ? Qt.rgba(224 / 255, 108 / 255, 117 / 255, 0.42)
+                            : ai.theme.borderSubtle
 
                         Column {
                             id: bubbleCol
@@ -1063,7 +1096,7 @@ PanelWindow {
                                         text: msgItem.isError
                                             ? ("Error · " + (msgItem.modelData.model || "IA"))
                                             : (msgItem.modelData.model || "IA")
-                                        color: msgItem.isError ? ai.theme.red : ai.theme.lavender
+                                        color: msgItem.isError ? ai.theme.red : ai.theme.muted
                                         font.family: ai.theme.uiFont
                                         font.pixelSize: 10
                                         font.weight: Font.Medium
@@ -1107,12 +1140,12 @@ PanelWindow {
                                 wrapMode: TextEdit.Wrap
                                 text: ai.clampContent(msgItem.modelData.content)
                                 color: msgItem.isUser
-                                    ? "#000000"
+                                    ? ai.theme.accentText
                                     : (msgItem.isError ? ai.theme.red : ai.theme.text)
                                 selectionColor: msgItem.isUser
-                                    ? Qt.rgba(0, 0, 0, 0.25)
-                                    : Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.35)
-                                selectedTextColor: msgItem.isUser ? "#000000" : ai.theme.text
+                                    ? Qt.rgba(0, 0, 0, 0.22)
+                                    : Qt.rgba(220 / 255, 228 / 255, 240 / 255, 0.28)
+                                selectedTextColor: msgItem.isUser ? ai.theme.accentText : ai.theme.text
                                 font.family: ai.theme.uiFont
                                 font.pixelSize: 13
                             }
@@ -1137,7 +1170,7 @@ PanelWindow {
                     radius: 14
                     color: ai.theme.cardBg
                     border.width: 1
-                    border.color: Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.22)
+                    border.color: ai.theme.borderSubtle
 
                     Row {
                         id: thinkRow
@@ -1176,12 +1209,14 @@ PanelWindow {
                         id: composerBox
                         width: parent.width - 46
                         height: composerFlick.height + 20
-                        radius: 18
-                        color: Qt.rgba(0, 0, 0, 0.36)
+                        radius: ai.theme.radiusCard
+                        color: Qt.rgba(6 / 255, 8 / 255, 12 / 255, 0.54)
                         border.width: 1
                         border.color: msgInput.activeFocus
-                            ? Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.65)
-                            : Qt.rgba(255 / 255, 255 / 255, 255 / 255, 0.08)
+                            ? ai.theme.borderActive
+                            : ai.theme.borderSubtle
+
+                        Behavior on border.color { ColorAnimation { duration: 150 } }
 
                         Flickable {
                             id: composerFlick
@@ -1202,7 +1237,7 @@ PanelWindow {
                                 width: composerFlick.width
                                 height: Math.max(22, contentHeight)
                                 color: ai.theme.text
-                                selectionColor: Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.35)
+                                selectionColor: Qt.rgba(220 / 255, 228 / 255, 240 / 255, 0.28)
                                 selectedTextColor: ai.theme.text
                                 font.family: ai.theme.uiFont
                                 font.pixelSize: 13
@@ -1312,8 +1347,10 @@ PanelWindow {
                 Rectangle {
                     width: parent.width
                     height: keysCol.implicitHeight + 28
-                    radius: 18
+                    radius: ai.theme.radiusCard
                     color: ai.theme.cardBg
+                    border.width: 1
+                    border.color: ai.theme.borderSubtle
 
                     Column {
                         id: keysCol
@@ -1361,8 +1398,8 @@ PanelWindow {
                                 color: Qt.rgba(0, 0, 0, 0.36)
                                 border.width: 1
                                 border.color: geminiKeyInput.activeFocus
-                                    ? Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.65)
-                                    : Qt.rgba(255 / 255, 255 / 255, 255 / 255, 0.08)
+                                    ? ai.theme.borderActive
+                                    : ai.theme.borderSubtle
 
                                 TextInput {
                                     id: geminiKeyInput
@@ -1373,7 +1410,7 @@ PanelWindow {
                                     echoMode: ai.showGeminiKey ? TextInput.Normal : TextInput.Password
                                     passwordCharacter: "•"
                                     color: ai.theme.text
-                                    selectionColor: Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.35)
+                                    selectionColor: Qt.rgba(220 / 255, 228 / 255, 240 / 255, 0.28)
                                     selectedTextColor: ai.theme.text
                                     font.family: ai.theme.iconFont
                                     font.pixelSize: 11
@@ -1433,8 +1470,8 @@ PanelWindow {
                                 color: Qt.rgba(0, 0, 0, 0.36)
                                 border.width: 1
                                 border.color: openrouterKeyInput.activeFocus
-                                    ? Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.65)
-                                    : Qt.rgba(255 / 255, 255 / 255, 255 / 255, 0.08)
+                                    ? ai.theme.borderActive
+                                    : ai.theme.borderSubtle
 
                                 TextInput {
                                     id: openrouterKeyInput
@@ -1445,7 +1482,7 @@ PanelWindow {
                                     echoMode: ai.showOpenRouterKey ? TextInput.Normal : TextInput.Password
                                     passwordCharacter: "•"
                                     color: ai.theme.text
-                                    selectionColor: Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.35)
+                                    selectionColor: Qt.rgba(220 / 255, 228 / 255, 240 / 255, 0.28)
                                     selectedTextColor: ai.theme.text
                                     font.family: ai.theme.iconFont
                                     font.pixelSize: 11
@@ -1537,8 +1574,10 @@ PanelWindow {
                 Rectangle {
                     width: parent.width
                     height: ollamaCol.implicitHeight + 28
-                    radius: 18
+                    radius: ai.theme.radiusCard
                     color: ai.theme.cardBg
+                    border.width: 1
+                    border.color: ai.theme.borderSubtle
 
                     Column {
                         id: ollamaCol
@@ -1789,10 +1828,10 @@ PanelWindow {
             anchors.leftMargin: 16
             width: 312
             height: Math.min(320, dropCol.implicitHeight + 16)
-            radius: 16
-            color: Qt.rgba(14 / 255, 17 / 255, 26 / 255, 0.96)
+            radius: ai.theme.radiusCard
+            color: ai.theme.surfaceElevated
             border.width: 1
-            border.color: ai.theme.rimLight
+            border.color: ai.theme.borderHover
 
             Flickable {
                 anchors.fill: parent
@@ -1818,7 +1857,7 @@ PanelWindow {
                             height: 36
                             radius: 10
                             color: dItem.isActive
-                                ? Qt.rgba(137 / 255, 180 / 255, 250 / 255, 0.22)
+                                ? Qt.rgba(220 / 255, 228 / 255, 240 / 255, 0.14)
                                 : (dArea.containsMouse ? ai.theme.cardHover : "transparent")
 
                             Item {
@@ -1856,9 +1895,7 @@ PanelWindow {
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: dItem.modelData.providerLabel
-                                    color: dItem.modelData.provider === "ollama"
-                                        ? ai.theme.teal
-                                        : (dItem.modelData.provider === "openrouter" ? ai.theme.lavender : ai.theme.amber)
+                                    color: dItem.isActive ? ai.theme.text : ai.theme.muted
                                     font.family: ai.theme.uiFont
                                     font.pixelSize: 10
                                     font.weight: Font.Medium
